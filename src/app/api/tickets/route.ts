@@ -1,0 +1,71 @@
+import { randomBytes } from "node:crypto";
+import { CAPACITIES, CONFERENCE, MAX_TICKETS_PER_ORDER, TICKETS } from "@/lib/content";
+import { isEmail, saveEntry } from "@/lib/store";
+
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
+/**
+ * Takes a ticket order. While the ticket has no price it is saved as a reservation and nothing is
+ * charged. Once a price is set in content.ts and PAYSTACK_SECRET_KEY is present, it opens a
+ * Paystack transaction and returns the checkout address to send the buyer to.
+ */
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return Response.json({ message: "The form could not be read. Reload the page and try again." }, { status: 400 });
+  }
+
+  const entry = {
+    name: text(body.name, 120),
+    email: text(body.email, 200),
+    capacity: text(body.capacity, 40),
+    ticket: text(body.ticket, 40),
+    quantity: Number.parseInt(String(body.quantity), 10),
+  };
+  const ticket = TICKETS.find((t) => t.id === entry.ticket);
+
+  const errors: Record<string, string> = {};
+  if (!entry.name) errors.name = "Enter the name to put on the ticket.";
+  if (!isEmail(entry.email)) errors.email = "Enter an email address we can send the ticket to, like name@example.com.";
+  if (entry.capacity && !CAPACITIES.some((c) => c.id === entry.capacity)) errors.capacity = "Choose who you are attending as from the list.";
+  if (!ticket) errors.ticket = "Choose a ticket.";
+  if (!(entry.quantity >= 1 && entry.quantity <= MAX_TICKETS_PER_ORDER)) errors.quantity = `Choose between 1 and ${MAX_TICKETS_PER_ORDER} tickets.`;
+  if (!ticket || Object.keys(errors).length) {
+    return Response.json({ message: "Check the highlighted fields and try again.", errors }, { status: 422 });
+  }
+
+  const reference = `MIRC27-T-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const byEmail = `Email ${CONFERENCE.email} and we will hold your place by hand.`;
+
+  if (ticket.price === null) {
+    const saved = await saveEntry("tickets", { reference, status: "reserved", ...entry });
+    if (!saved.ok) return Response.json({ message: `Online reservations are not switched on yet. ${byEmail}` }, { status: 503 });
+    return Response.json({ reference, reserved: true });
+  }
+
+  const key = process.env.PAYSTACK_SECRET_KEY;
+  if (!key) return Response.json({ message: `Online payment is not switched on yet. ${byEmail}` }, { status: 503 });
+
+  try {
+    const response = await fetch("https://api.paystack.co/transaction/initialize", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: entry.email,
+        amount: Math.round(ticket.price * 100) * entry.quantity, // Paystack takes the smallest unit (kobo, pesewas, cents)
+        currency: ticket.currency,
+        reference,
+        callback_url: `${new URL(request.url).origin}/tickets/confirmed`,
+        metadata: { name: entry.name, capacity: entry.capacity, ticket: ticket.id, ticketTitle: ticket.title, quantity: entry.quantity },
+      }),
+    });
+    const result = await response.json().catch(() => null);
+    const checkout = result?.data?.authorization_url;
+    if (!response.ok || !result?.status || typeof checkout !== "string") {
+      return Response.json({ message: `Payment could not be started, so nothing was charged. Try again in a moment. ${byEmail}` }, { status: 502 });
+    }
+    return Response.json({ reference, checkout });
+  } catch {
+    return Response.json({ message: "The payment service could not be reached, so nothing was charged. Try again in a moment." }, { status: 502 });
+  }
+}

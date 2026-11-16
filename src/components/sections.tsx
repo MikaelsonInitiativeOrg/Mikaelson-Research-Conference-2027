@@ -3,7 +3,8 @@ import { Countdown } from "@/components/countdown";
 import { Reveal } from "@/components/reveal";
 import { ArrowBadge, Burst, Clover, Pill, Twin } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
-import { CONFERENCE, PARTNER_TIERS, PROGRAMME, SPEAKER_SLOTS, STEPS } from "@/lib/content";
+import { Lattice, WovenBand } from "@/components/pattern";
+import { CONFERENCE, SPONSOR_TIERS, PROGRAMME, SPEAKER_SLOTS, STEPS } from "@/lib/content";
 
 // Blocks shared by the home page and the section pages, so each is written once.
 
@@ -11,11 +12,11 @@ export const h2 = "font-display text-[2.25rem] leading-[1.08] font-bold sm:text-
 export const lead = "text-[1.0625rem] leading-relaxed text-ink-muted";
 
 /** The teal band that opens every section page. It slides under the floating header, like the hero. */
-export function PageIntro({ title, children, shape }: { title: string; children: ReactNode; shape?: ReactNode }) {
+export function PageIntro({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="on-dark relative isolate -mt-[4.25rem] overflow-hidden bg-teal pt-[4.25rem] text-parchment">
-      <div aria-hidden="true" className="absolute -right-10 -bottom-16 -z-10 opacity-60 sm:right-6">
-        {shape ?? <Burst color="var(--lagoon)" className="sticker size-56 sm:size-72" />}
+      <div aria-hidden="true" className="intro-lattice absolute inset-y-0 right-0 -z-10 w-full sm:w-3/5">
+        <Lattice />
       </div>
       <div className="mx-auto max-w-6xl px-4 pt-14 pb-16 lg:pt-24 lg:pb-24">
         <h1 className="rise font-display text-[2.75rem] leading-[1.02] font-bold sm:text-[4rem]">{title}</h1>
@@ -23,6 +24,7 @@ export function PageIntro({ title, children, shape }: { title: string; children:
           {children}
         </div>
       </div>
+      <WovenBand />
     </section>
   );
 }
@@ -113,11 +115,11 @@ export function SpeakerGrid() {
   );
 }
 
-/** Partner tiers with their open places. */
-export function PartnerTiers() {
+/** Sponsor tiers with their open places. */
+export function SponsorTiers() {
   return (
     <div className="grid gap-6">
-      {PARTNER_TIERS.map((tier) => (
+      {SPONSOR_TIERS.map((tier) => (
         <div key={tier.title} className="rounded-[2rem] bg-gradient-to-b from-paper to-[#e6f5f6] px-6 py-10 text-center sm:px-10">
           <h3 className="font-display text-[1.75rem] font-bold text-teal">{tier.title}</h3>
           <p className="mx-auto mt-1 max-w-md text-base text-ink-muted">{tier.body}</p>
@@ -165,8 +167,8 @@ export function ClosingCta({ from = "from-parchment-soft" }: { from?: string }) 
         <p className={`mx-auto mt-4 max-w-md ${lead}`}>
           Send an abstract of up to {CONFERENCE.abstractWordLimit} words. It takes a few minutes.
         </p>
-        <ButtonLink href="/submit" variant="lagoon" className="mt-8 min-h-12 pr-3">
-          Submit research <ArrowBadge />
+        <ButtonLink href="/submit" variant="highlight" className="mt-8 min-h-12 pr-3">
+          Submit research <ArrowBadge tone="dark" />
         </ButtonLink>
       </Reveal>
     </section>

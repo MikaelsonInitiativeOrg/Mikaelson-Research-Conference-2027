@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClosingCta, PageIntro, lead } from "@/components/sections";
-import { Pill, Twin } from "@/components/shapes";
+import { Pill } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
 import { TRACKS, countWord } from "@/lib/content";
 
@@ -16,7 +16,7 @@ const INSTITUTE_AREAS = 5;
 export default function TracksPage() {
   return (
     <>
-      <PageIntro title={`${countWord(TRACKS.length, true)} tracks, one programme`} shape={<Twin color="var(--lagoon)" className="size-56 sm:size-72" />}>
+      <PageIntro title={`${countWord(TRACKS.length, true)} tracks, one programme`}>
         <p>
           Five follow the Institute&apos;s research areas. Two more give clinical and engineering work a home. Pick the
           one closest to your work; reviewers can move a submission if another suits it better.

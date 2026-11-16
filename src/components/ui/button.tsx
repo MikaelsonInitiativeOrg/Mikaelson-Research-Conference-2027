@@ -10,7 +10,8 @@ const variants = {
   primary: "bg-teal text-parchment hover:bg-teal-panel",
   lagoon: "bg-lagoon text-paper hover:bg-[#0b6a74]",
   light: "bg-paper text-teal hover:bg-parchment-soft",
-  highlight: "bg-yellow text-teal hover:bg-[#fff09a]",
+  // The main call to action: yellow, with a teal edge and a hard teal shadow like a pressed stamp.
+  highlight: "border border-teal bg-yellow text-teal shadow-[0_3px_0_0_var(--teal)] hover:bg-[#fff09a]",
   outline: "border border-teal/30 text-teal hover:border-teal",
   outlineDark: "border border-parchment/35 text-parchment hover:border-parchment",
 };

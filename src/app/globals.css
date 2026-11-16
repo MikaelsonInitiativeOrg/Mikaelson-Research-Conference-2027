@@ -53,6 +53,12 @@ body {
   outline-color: var(--turquoise);
 }
 
+/* The lattice behind page titles fades out toward the words. */
+.intro-lattice {
+  opacity: 0.22;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 75%);
+}
+
 /* ── Hero: centred title with four shaped cards over the building film, entering once on load ── */
 
 .hero-ground {

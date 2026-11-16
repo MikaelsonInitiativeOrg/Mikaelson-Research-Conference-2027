@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { WovenBand } from "@/components/pattern";
 import { CONFERENCE } from "@/lib/content";
 
 const circle =
@@ -8,6 +9,7 @@ const circle =
 export function SiteFooter() {
   return (
     <footer className="on-dark bg-teal-panel text-parchment">
+      <WovenBand />
       <div className="mx-auto flex max-w-6xl flex-col items-center px-4 py-16 text-center">
         <div className="flex items-center gap-3">
           <Image src="/logos/mark-dark.svg" alt="" width={44} height={44} />
@@ -36,7 +38,8 @@ export function SiteFooter() {
           <Link href="/programme" className="hover:text-turquoise">Programme</Link>
           <Link href="/tracks" className="hover:text-turquoise">Tracks</Link>
           <Link href="/speakers" className="hover:text-turquoise">Speakers</Link>
-          <Link href="/partners" className="hover:text-turquoise">Partners</Link>
+          <Link href="/sponsors" className="hover:text-turquoise">Sponsors</Link>
+          <Link href="/tickets" className="hover:text-turquoise">Tickets</Link>
           <Link href="/#faq" className="hover:text-turquoise">Questions</Link>
         </nav>
 

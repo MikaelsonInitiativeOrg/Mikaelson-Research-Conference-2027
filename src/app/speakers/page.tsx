@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ClosingCta, PageIntro, SpeakerGrid, h2, lead } from "@/components/sections";
-import { ArrowBadge, Burst } from "@/components/shapes";
+import { ArrowBadge } from "@/components/shapes";
 import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { CONFERENCE, SPEAKER_SLOTS } from "@/lib/content";
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function SpeakersPage() {
   return (
     <>
-      <PageIntro title="Our speakers" shape={<Burst color="var(--lagoon)" className="sticker size-56 sm:size-72" />}>
+      <PageIntro title="Our speakers">
         <p>
           Speakers are being invited now. There are {SPEAKER_SLOTS.length} places to fill, and a name appears here only
           once that speaker has confirmed.

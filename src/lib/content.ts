@@ -1,5 +1,5 @@
 // All conference copy lives here so it can be corrected in one place.
-// Facts not yet decided (dates, venue, fees, speakers, partners) are written
+// Facts not yet decided (dates, venue, fees, speakers, sponsors) are written
 // as "to be announced" on the site rather than invented.
 
 export const CONFERENCE = {
@@ -167,7 +167,7 @@ export const FAQS = [
   },
   {
     q: "Is there a fee to submit or attend?",
-    a: "Fees have not been announced. Sending an abstract through this site costs nothing.",
+    a: "Sending an abstract through this site costs nothing. Ticket prices have not been announced; you can reserve a ticket now and nothing is charged until they are.",
   },
   {
     q: "What happens after I submit?",
@@ -192,11 +192,28 @@ export const SPEAKER_SLOTS = [
   "Closing keynote",
 ];
 
-export const PARTNER_TIERS = [
-  { title: "Headline partner", places: 1, body: "One organisation, named beside the conference everywhere it appears." },
-  { title: "Partners", places: 3, body: "Host a track, fund student places or sponsor a session." },
-  { title: "Community partners", places: 4, body: "Universities, hospitals, faith bodies and societies that bring their people." },
+export const SPONSOR_TIERS = [
+  { title: "Headline Sponsor", places: 1, body: "One organisation, named beside the conference everywhere it appears." },
+  { title: "Sponsors", places: 3, body: "Host a track, fund student places or sponsor a session." },
+  { title: "Community sponsors", places: 4, body: "Universities, hospitals, faith bodies and societies that bring their people." },
 ];
+
+export type Ticket = {
+  id: string;
+  title: string;
+  body: string;
+  price: number | null; // in whole units of the currency; null until it is announced
+  currency: string; // ISO code Paystack accepts for the account, e.g. "NGN"
+};
+
+// Ticket types and prices have not been announced. Add each type here with its
+// price once decided; the tickets page then takes payment through Paystack.
+// Until a price is set, people reserve a ticket and nothing is charged.
+export const TICKETS: Ticket[] = [
+  { id: "conference", title: "Conference ticket", body: "One place at the conference in 2027.", price: null, currency: "NGN" },
+];
+
+export const MAX_TICKETS_PER_ORDER = 10;
 
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 

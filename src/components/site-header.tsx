@@ -12,8 +12,8 @@ const LINKS = [
   { href: "/programme", label: "Programme" },
   { href: "/tracks", label: "Tracks" },
   { href: "/speakers", label: "Speakers" },
-  { href: "/partners", label: "Partners" },
-  { href: "/#faq", label: "Questions" },
+  { href: "/sponsors", label: "Sponsors" },
+  { href: "/tickets", label: "Tickets" },
 ];
 
 export function SiteHeader() {
@@ -68,8 +68,8 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <span className="hidden sm:block">
-            <ButtonLink href="/submit" className="pr-3">
-              Submit research <ArrowBadge />
+            <ButtonLink href="/submit" variant="highlight" className="pr-3">
+              Submit research <ArrowBadge tone="dark" />
             </ButtonLink>
           </span>
           <button
@@ -107,7 +107,7 @@ export function SiteHeader() {
                 {link.label}
               </Link>
             ))}
-            <ButtonLink href="/submit" className="mt-2" onClick={() => setOpen(false)}>
+            <ButtonLink href="/submit" variant="highlight" className="mt-2" onClick={() => setOpen(false)}>
               Submit research
             </ButtonLink>
           </nav>

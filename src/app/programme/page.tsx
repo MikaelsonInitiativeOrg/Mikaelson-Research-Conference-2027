@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InterestForm } from "@/components/interest-form";
 import { Reveal } from "@/components/reveal";
 import { ClosingCta, DatesPanel, PageIntro, SessionCapsules, Steps, h2, lead } from "@/components/sections";
-import { ArrowBadge, Clover } from "@/components/shapes";
+import { ArrowBadge } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
 import { FORMATS, PROGRAMME, countWord } from "@/lib/content";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function ProgrammePage() {
   return (
     <>
-      <PageIntro title="Programme" shape={<Clover color="var(--lagoon)" className="size-56 sm:size-72" />}>
+      <PageIntro title="Programme">
         <p>
           {countWord(PROGRAMME.length, true)} kinds of session run through the conference, and there are {FORMATS.length} ways to present in them.
           The full timetable is published once the dates are set.

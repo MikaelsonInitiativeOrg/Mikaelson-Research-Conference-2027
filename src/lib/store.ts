@@ -8,7 +8,7 @@ import path from "node:path";
  * "unavailable" and the forms tell people to email instead of pretending
  * the entry was saved.
  */
-export async function saveEntry(name: "submissions" | "interest", entry: Record<string, unknown>) {
+export async function saveEntry(name: "submissions" | "interest" | "tickets", entry: Record<string, unknown>) {
   if (process.env.NODE_ENV === "production") return { ok: false as const };
   const dir = path.join(process.cwd(), ".data");
   await mkdir(dir, { recursive: true });

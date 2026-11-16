@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { HeroVideo } from "@/components/hero-video";
+import { WovenBand } from "@/components/pattern";
 import { ArrowBadge } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
 import { CONFERENCE } from "@/lib/content";
@@ -36,16 +37,16 @@ export function Hero() {
           </p>
 
           <div className="rise mt-8 flex flex-wrap justify-center gap-3" style={i(3)}>
-            <ButtonLink href="/submit" variant="lagoon" className="min-h-12 pr-3">
-              Submit research <ArrowBadge />
+            <ButtonLink href="/submit" variant="highlight" className="min-h-12 pr-3">
+              Submit research <ArrowBadge tone="dark" />
             </ButtonLink>
-            <ButtonLink href="/#dates" variant="light" className="min-h-12 pr-3">
-              Register interest <ArrowBadge />
+            <ButtonLink href="/tickets" variant="light" className="min-h-12 pr-3">
+              Get tickets <ArrowBadge tone="dark" />
             </ButtonLink>
           </div>
         </div>
-
       </div>
+      <WovenBand size={28} />
     </section>
   );
 }
