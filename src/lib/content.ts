@@ -1,0 +1,199 @@
+// All conference copy lives here so it can be corrected in one place.
+// Facts not yet decided (dates, venue, fees, speakers, partners) are written
+// as "to be announced" on the site rather than invented.
+
+export const CONFERENCE = {
+  name: "Mikaelson Institute Research Conference 2027",
+  shortName: "Research Conference 2027",
+  host: "Mikaelson Institute for African Studies",
+  email: "institute@mikaelsoninitiative.org",
+  instituteUrl: "https://institute.mikaelsoninitiative.org/",
+  abstractWordLimit: 300,
+  // Set these once they are decided. The home page then shows them, and a
+  // countdown appears automatically when startDate is an ISO date-time.
+  startDate: null as string | null, // e.g. "2027-07-15T09:00:00+01:00"
+  dateLabel: null as string | null, // e.g. "15th - 17th July 2027"
+  venue: null as string | null, // e.g. "Lagos, Nigeria"
+};
+
+export type Capacity = {
+  id: string;
+  label: string; // plural, for tabs and the marquee
+  as: string; // "Submit as a …"
+  lead: string;
+  fits: string[];
+};
+
+export const CAPACITIES: Capacity[] = [
+  {
+    id: "researchers",
+    label: "Researchers",
+    as: "a researcher",
+    lead: "Bring finished studies or work still in progress. Reviewers from your field read it, and people from six other callings hear it.",
+    fits: ["Full papers and working papers", "Literature and archive studies", "Panels built around one question"],
+  },
+  {
+    id: "scientists",
+    label: "Scientists",
+    as: "a scientist",
+    lead: "Lab results, field measurements, new methods and datasets all belong here, including the experiments that did not go as planned.",
+    fits: ["Experimental and field findings", "Methods and instruments", "Datasets others can build on"],
+  },
+  {
+    id: "students",
+    label: "Students",
+    as: "a student",
+    lead: "Undergraduate and postgraduate work is reviewed on its merits. A thesis chapter, a final-year project or a poster is enough to start.",
+    fits: ["Thesis and dissertation chapters", "Final-year and capstone projects", "Posters and short talks"],
+  },
+  {
+    id: "doctors",
+    label: "Doctors",
+    as: "a doctor or health worker",
+    lead: "What you see in the clinic and the ward is evidence. Share studies, case reports and what you have learned about care in practice.",
+    fits: ["Clinical studies and case reports", "Public health and community care", "Audits of what changed outcomes"],
+  },
+  {
+    id: "engineers",
+    label: "Engineers",
+    as: "an engineer",
+    lead: "Show what you built, how it held up outside the workshop, and what you would do differently next time.",
+    fits: ["Systems built and tested", "Design and feasibility studies", "Lessons from field deployment"],
+  },
+  {
+    id: "religious-leaders",
+    label: "Religious leaders",
+    as: "a religious leader",
+    lead: "Faith communities hold long records of how people live, give, grieve and decide. Bring that knowledge as research.",
+    fits: ["Theology, ethics and belief", "Oral and written traditions", "Studies of community life"],
+  },
+  {
+    id: "politicians",
+    label: "Politicians",
+    as: "a politician or policymaker",
+    lead: "Policy is tested in public. Submit what you tried in office, what the evidence showed and what it cost.",
+    fits: ["Policy papers and reviews", "Governance case studies", "Evidence from programmes you ran"],
+  },
+  {
+    id: "everyone-else",
+    label: "Everyone else",
+    as: "an independent contributor",
+    lead: "Writers, artists, lawyers, teachers, farmers, organisers and elders: if you have studied something carefully, there is a place for it.",
+    fits: ["Independent scholarship", "Practice and community reports", "Creative work with a research question"],
+  },
+];
+
+export type Track = { id: string; title: string; summary: string; topics: string[] };
+
+// The first five are the Institute's own research areas. The last two are
+// added so clinical and engineering work has a home; confirm before launch.
+export const TRACKS: Track[] = [
+  {
+    id: "history",
+    title: "History & Decolonization",
+    summary: "The continent's past read as one continuous record.",
+    topics: ["Pre-colonial states and trade", "Colonial rule and resistance", "Independence and what followed", "Archives, memory and restitution"],
+  },
+  {
+    id: "society",
+    title: "Society, Politics & Economics",
+    summary: "How people are governed, how they earn, and who decides.",
+    topics: ["Governance and public institutions", "Elections, parties and civic life", "Markets, labour and development", "Law, rights and justice"],
+  },
+  {
+    id: "arts",
+    title: "Arts, Literature & Culture",
+    summary: "What people make, perform, write and pass on.",
+    topics: ["Literature and languages", "Music, film and performance", "Visual art and design", "Heritage and cultural policy"],
+  },
+  {
+    id: "religion",
+    title: "Religion, Philosophy & Lived Experience",
+    summary: "Belief, ethics and the questions people live by.",
+    topics: ["Theology and comparative religion", "African philosophy and ethics", "Ritual, healing and community", "Faith in public life"],
+  },
+  {
+    id: "stem",
+    title: "STEM & Metaphysics",
+    summary: "Science and mathematics, and the ideas that sit beneath them.",
+    topics: ["Natural and physical sciences", "Mathematics and computing", "Indigenous knowledge systems", "Philosophy of science"],
+  },
+  {
+    id: "health",
+    title: "Health & Medicine",
+    summary: "Evidence from clinics, wards, laboratories and communities.",
+    topics: ["Clinical research and case reports", "Public health and epidemiology", "Traditional and integrative medicine", "Health systems and policy"],
+  },
+  {
+    id: "engineering",
+    title: "Engineering & Applied Technology",
+    summary: "Things built to work, and what was learned building them.",
+    topics: ["Energy, water and infrastructure", "Software, data and AI", "Agriculture and manufacturing", "Design for local conditions"],
+  },
+];
+
+export const FORMATS = [
+  { id: "paper", title: "Full paper", body: "A complete study, presented in a session with questions from the room." },
+  { id: "work-in-progress", title: "Work in progress", body: "Early findings you want tested before you finish writing." },
+  { id: "poster", title: "Poster", body: "One board, one idea, and conversations with whoever stops." },
+  { id: "panel", title: "Panel", body: "Three or four people from different callings on a single question." },
+  { id: "practice-report", title: "Practice or policy report", body: "What you did in the clinic, the field or in office, and what it showed." },
+];
+
+export const STEPS = [
+  { title: "Choose your capacity and track", body: "Say who you are submitting as and which track fits best. Reviewers can move it if another suits it better." },
+  { title: "Send an abstract", body: `Up to ${CONFERENCE.abstractWordLimit} words on your question, what you did and what you found. No file needed at this stage.` },
+  { title: "Review", body: "People who work in your field read every abstract, with a second reader from outside it." },
+  { title: "Decision", body: "You hear by email whether your work is accepted, and in which format." },
+  { title: "Present in 2027", body: "Share it with the room. Accepted papers are considered for the Institute's library." },
+];
+
+export const FAQS = [
+  {
+    q: "Who can submit?",
+    a: "Anyone with research to share. You do not need a university post, a doctorate or a title. Choose the capacity that describes you best when you submit.",
+  },
+  {
+    q: "Can students submit?",
+    a: "Yes. Undergraduate and postgraduate work is reviewed the same way as everything else.",
+  },
+  {
+    q: "My work does not fit one track. What should I do?",
+    a: "Pick the closest track and say so in your abstract. Reviewers can move a submission, and work that crosses fields is welcome.",
+  },
+  {
+    q: "When and where is the conference?",
+    a: "It takes place in 2027. The dates and venue have not been announced yet. Register your interest and we will email you as soon as they are set.",
+  },
+  {
+    q: "Is there a fee to submit or attend?",
+    a: "Fees have not been announced. Sending an abstract through this site costs nothing.",
+  },
+  {
+    q: "What happens after I submit?",
+    a: "You get a reference for your abstract. It is then read by reviewers, and you are told the decision by email.",
+  },
+];
+
+// Session kinds, not a timetable. The schedule is published once dates are set.
+export const PROGRAMME = [
+  { id: "papers", title: "Papers", tone: "lagoon", body: "Track sessions where full papers and work in progress are presented and questioned." },
+  { id: "posters", title: "Posters", tone: "teal", body: "An open hall of posters and practice reports, with their authors beside them." },
+  { id: "panels", title: "Panels", tone: "yellow", body: "People from different callings on one question, with the room joining in." },
+];
+
+// Speaker places still to be filled. No names are shown until they are confirmed.
+export const SPEAKER_SLOTS = [
+  "Opening keynote",
+  "History & Decolonization",
+  "Society, Politics & Economics",
+  "Health & Medicine",
+  "Engineering & Applied Technology",
+  "Closing keynote",
+];
+
+export const PARTNER_TIERS = [
+  { title: "Headline partner", places: 1, body: "One organisation, named beside the conference everywhere it appears." },
+  { title: "Partners", places: 3, body: "Host a track, fund student places or sponsor a session." },
+  { title: "Community partners", places: 4, body: "Universities, hospitals, faith bodies and societies that bring their people." },
+];

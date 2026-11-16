@@ -1,0 +1,49 @@
+import { randomBytes } from "node:crypto";
+import { CAPACITIES, CONFERENCE, FORMATS, TRACKS } from "@/lib/content";
+import { countWords, isEmail, saveEntry } from "@/lib/store";
+
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return Response.json({ message: "The form could not be read. Reload the page and try again." }, { status: 400 });
+  }
+
+  const entry = {
+    name: text(body.name, 120),
+    email: text(body.email, 200),
+    capacity: text(body.capacity, 40),
+    organisation: text(body.organisation, 160),
+    track: text(body.track, 40),
+    format: text(body.format, 40),
+    title: text(body.title, 200),
+    abstract: text(body.abstract, 6000),
+  };
+
+  const errors: Record<string, string> = {};
+  if (!entry.name) errors.name = "Enter your full name.";
+  if (!isEmail(entry.email)) errors.email = "Enter an email address we can reply to, like name@example.com.";
+  if (!CAPACITIES.some((c) => c.id === entry.capacity)) errors.capacity = "Choose the capacity you are submitting in.";
+  if (!TRACKS.some((t) => t.id === entry.track)) errors.track = "Choose the track closest to your work.";
+  if (!FORMATS.some((f) => f.id === entry.format)) errors.format = "Choose how you would like to present.";
+  if (!entry.title) errors.title = "Give your work a title.";
+  const words = countWords(entry.abstract);
+  if (words < 30) errors.abstract = "Write at least 30 words so reviewers can assess it.";
+  if (words > CONFERENCE.abstractWordLimit) {
+    errors.abstract = `Shorten your abstract to ${CONFERENCE.abstractWordLimit} words. It is ${words} now.`;
+  }
+  if (Object.keys(errors).length) {
+    return Response.json({ message: "Check the highlighted fields and send again.", errors }, { status: 422 });
+  }
+
+  const reference = `MIRC27-${randomBytes(3).toString("hex").toUpperCase()}`;
+  const saved = await saveEntry("submissions", { reference, ...entry });
+  if (!saved.ok) {
+    return Response.json(
+      { message: `Online submission is not switched on yet. Email your abstract to ${CONFERENCE.email} and it will be logged by hand.` },
+      { status: 503 },
+    );
+  }
+  return Response.json({ reference });
+}

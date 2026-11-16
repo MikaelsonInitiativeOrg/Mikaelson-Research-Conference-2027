@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "conference", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "3027"], "port": 3027 }
+  ]
+}

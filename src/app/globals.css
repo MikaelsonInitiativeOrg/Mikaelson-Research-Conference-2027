@@ -1,0 +1,311 @@
+@import "tailwindcss";
+
+:root {
+  /* Mikaelson Institute palette, from the Institute's logo pack. */
+  --teal: #003e45; /* Institute Teal: primary */
+  --teal-panel: #062b30; /* computed shade of teal, for panels on teal */
+  --lagoon: #0e7c88; /* the horizon band. Large text or fills only on parchment (3.9:1) */
+  --turquoise: #5ce1e6; /* dark grounds only (1.2:1 on parchment) */
+  --parchment: #e9e1d8; /* page ground */
+  --parchment-soft: #f2ece5; /* computed tint of parchment, for raised panels */
+  --paper: #ffffff;
+  --ink: #14262a; /* body text */
+  --ink-muted: #3f5357; /* 6.3:1 on parchment */
+  --yellow: #ffe665; /* highlight; text on it is always teal */
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@theme inline {
+  --color-teal: var(--teal);
+  --color-teal-panel: var(--teal-panel);
+  --color-lagoon: var(--lagoon);
+  --color-turquoise: var(--turquoise);
+  --color-parchment: var(--parchment);
+  --color-parchment-soft: var(--parchment-soft);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-yellow: var(--yellow);
+
+  --font-display: var(--font-baloo);
+  --font-body: var(--font-inter);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}
+
+body {
+  background: var(--parchment);
+  color: var(--ink);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lagoon);
+  outline-offset: 2px;
+}
+
+.on-dark :focus-visible {
+  outline-color: var(--turquoise);
+}
+
+/* ── Hero: centred title with four shaped cards over the building film, entering once on load ── */
+
+.hero-ground {
+  background: var(--teal); /* until the film's poster arrives */
+}
+
+/* A teal wash over the film, heaviest behind the words, so parchment text keeps its contrast. */
+.hero-wash {
+  background: linear-gradient(180deg, rgb(0 62 69 / 0.88) 0%, rgb(0 62 69 / 0.76) 62%, rgb(0 62 69 / 0.5) 100%);
+}
+
+.rise {
+  animation: rise 600ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.pop {
+  animation: pop 700ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 250ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92) rotate(var(--tilt, 0deg));
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(var(--tilt, 0deg));
+  }
+}
+
+/* Organic card shapes. Four variants so no two neighbours match. */
+.blob-a { border-radius: 38% 62% 55% 45% / 47% 42% 58% 53%; }
+.blob-b { border-radius: 58% 42% 40% 60% / 44% 56% 44% 56%; }
+.blob-c { border-radius: 45% 55% 62% 38% / 58% 46% 54% 42%; }
+.blob-d { border-radius: 60% 40% 48% 52% / 40% 58% 42% 60%; }
+
+.sticker {
+  animation: sticker-turn 26s linear infinite;
+}
+
+@keyframes sticker-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Marquees ── */
+
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee var(--speed, 40s) linear infinite;
+}
+
+.marquee-reverse {
+  animation-direction: reverse;
+}
+
+.marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.marquee-track:hover .marquee {
+  animation-play-state: paused;
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Tiles carry "selection handle" corners, like frames on a design board. */
+.tile {
+  position: relative;
+  border: 2px solid var(--paper);
+}
+
+.tile::before,
+.tile::after,
+.tile > .handles::before,
+.tile > .handles::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  background: var(--paper);
+}
+
+.tile::before { top: -6px; left: -6px; }
+.tile::after { top: -6px; right: -6px; }
+.tile > .handles::before { bottom: -6px; left: -6px; }
+.tile > .handles::after { bottom: -6px; right: -6px; }
+
+/* ── Scroll reveal: headings and groups rise once ── */
+
+.reveal {
+  transition:
+    opacity 500ms var(--ease-out),
+    transform 500ms var(--ease-out);
+}
+
+@media (scripting: enabled) {
+  .reveal:not([data-visible]) {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition: transform 200ms var(--ease-out);
+  }
+  .lift:hover {
+    transform: translateY(-6px);
+  }
+}
+
+/* ── Track rows wipe in once, echoing the hero bands ── */
+
+.wipe-item {
+  transition:
+    clip-path 600ms var(--ease-out),
+    opacity 300ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+@media (scripting: enabled) {
+  .wipe-group:not([data-visible]) > .wipe-item {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+  }
+  .wipe-group[data-visible] > .wipe-item {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ── Accordion: there is no transform equivalent for revealing height ── */
+
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 180ms var(--ease-out),
+    opacity 150ms var(--ease-out),
+    visibility 0s linear 180ms;
+}
+
+.accordion-panel[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 220ms var(--ease-out),
+    opacity 220ms var(--ease-out),
+    visibility 0s;
+}
+
+.accordion-panel > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── Mobile menu: grows from the menu button ── */
+
+.menu-pop {
+  transform-origin: top right;
+  opacity: 0;
+  transform: scale(0.96);
+  visibility: hidden;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    visibility 0s linear 150ms;
+}
+
+.menu-pop[data-open] {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out),
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .marquee,
+  .sticker {
+    animation: none;
+  }
+  .rise,
+  .pop {
+    animation-name: fade-only;
+    animation-duration: 200ms;
+    animation-delay: 0ms;
+  }
+  .pop {
+    transform: rotate(var(--tilt, 0deg));
+  }
+  .reveal {
+    transition: opacity 200ms ease;
+  }
+  .reveal:not([data-visible]) {
+    transform: none;
+  }
+  .lift:hover {
+    transform: none;
+  }
+  .wipe-item {
+    transition: opacity 200ms ease;
+    transition-delay: 0ms;
+  }
+  .wipe-group:not([data-visible]) > .wipe-item {
+    clip-path: none;
+  }
+  .menu-pop {
+    transform: none;
+  }
+  .accordion-panel,
+  .accordion-panel[data-open] {
+    transition:
+      opacity 150ms ease,
+      visibility 0s;
+  }
+}
+
+@keyframes fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
