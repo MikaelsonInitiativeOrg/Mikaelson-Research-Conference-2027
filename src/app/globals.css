@@ -61,7 +61,14 @@ body {
 
 /* A light teal wash over the film, heaviest at the top, so the film shows through and parchment text still reads. */
 .hero-wash {
-  background: linear-gradient(180deg, rgb(0 62 69 / 0.62) 0%, rgb(0 62 69 / 0.5) 62%, rgb(0 62 69 / 0.28) 100%);
+  background: linear-gradient(180deg, rgb(0 62 69 / 0.42) 0%, rgb(0 62 69 / 0.32) 62%, rgb(0 62 69 / 0.15) 100%);
+}
+
+/* With so light a wash, a soft teal shadow keeps the words legible over bright parts of the film. */
+.hero-ground :is(h1, p, .rise > span) {
+  text-shadow:
+    0 1px 2px rgb(0 40 45 / 0.55),
+    0 2px 18px rgb(0 40 45 / 0.6);
 }
 
 .rise {
