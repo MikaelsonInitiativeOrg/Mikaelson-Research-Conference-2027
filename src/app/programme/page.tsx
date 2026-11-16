@@ -4,11 +4,11 @@ import { Reveal } from "@/components/reveal";
 import { ClosingCta, DatesPanel, PageIntro, SessionCapsules, Steps, h2, lead } from "@/components/sections";
 import { ArrowBadge, Clover } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
-import { FORMATS } from "@/lib/content";
+import { FORMATS, PROGRAMME, countWord } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Programme",
-  description: "The kinds of session at the conference, the five ways to present, and how an abstract reaches the room.",
+  description: `The kinds of session at the conference, the ${countWord(FORMATS.length)} ways to present, and how an abstract reaches the room.`,
 };
 
 export default function ProgrammePage() {
@@ -16,7 +16,7 @@ export default function ProgrammePage() {
     <>
       <PageIntro title="Programme" shape={<Clover color="var(--lagoon)" className="size-56 sm:size-72" />}>
         <p>
-          Three kinds of session run through the conference, and there are {FORMATS.length} ways to present in them.
+          {countWord(PROGRAMME.length, true)} kinds of session run through the conference, and there are {FORMATS.length} ways to present in them.
           The full timetable is published once the dates are set.
         </p>
       </PageIntro>
@@ -38,7 +38,7 @@ export default function ProgrammePage() {
       <section id="formats" className="bg-parchment-soft py-20 md:py-28">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-16">
           <div>
-            <h2 className={`${h2} text-teal`}>Five ways to present</h2>
+            <h2 className={`${h2} text-teal`}>{countWord(FORMATS.length, true)} ways to present</h2>
             <p className={`mt-4 ${lead}`}>
               Choose one when you send your abstract. Reviewers may suggest another if it suits the work better.
             </p>

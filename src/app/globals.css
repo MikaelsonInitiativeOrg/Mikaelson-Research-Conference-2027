@@ -61,7 +61,18 @@ body {
 
 /* A light teal wash over the film, heaviest at the top, so the film shows through and parchment text still reads. */
 .hero-wash {
-  background: linear-gradient(180deg, rgb(0 62 69 / 0.42) 0%, rgb(0 62 69 / 0.32) 62%, rgb(0 62 69 / 0.15) 100%);
+  background:
+    radial-gradient(ellipse 110% 42% at 50% 50%, rgb(8 30 33 / 0.34) 0%, rgb(8 30 33 / 0.2) 55%, transparent 100%),
+    linear-gradient(180deg, rgb(0 62 69 / 0.42) 0%, rgb(0 62 69 / 0.32) 62%, rgb(0 62 69 / 0.15) 100%);
+}
+
+/* The darker pool sits only behind the words, so the edges of the film stay as light as before. */
+@media (min-width: 64rem) {
+  .hero-wash {
+    background:
+      radial-gradient(ellipse 42% 48% at 50% 52%, rgb(8 30 33 / 0.26) 0%, rgb(8 30 33 / 0.14) 55%, transparent 100%),
+      linear-gradient(180deg, rgb(0 62 69 / 0.42) 0%, rgb(0 62 69 / 0.32) 62%, rgb(0 62 69 / 0.15) 100%);
+  }
 }
 
 /* With so light a wash, a soft teal shadow keeps the words legible over bright parts of the film. */

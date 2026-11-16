@@ -197,3 +197,11 @@ export const PARTNER_TIERS = [
   { title: "Partners", places: 3, body: "Host a track, fund student places or sponsor a session." },
   { title: "Community partners", places: 4, body: "Universities, hospitals, faith bodies and societies that bring their people." },
 ];
+
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+
+/** A count as a word ("seven"), so headings follow the lists above when they change. */
+export function countWord(n: number, capital = false) {
+  const word = NUMBER_WORDS[n] ?? String(n);
+  return capital ? word[0].toUpperCase() + word.slice(1) : word;
+}

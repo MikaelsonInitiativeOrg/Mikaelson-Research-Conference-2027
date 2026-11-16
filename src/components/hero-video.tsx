@@ -13,8 +13,11 @@ export function HeroVideo() {
   useEffect(() => {
     const video = ref.current;
     if (!video || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Phones get the 720p files; larger screens get webm where it plays, mp4 otherwise.
-    const small = window.matchMedia("(max-width: 767px)").matches;
+    // People who asked their browser to save data keep the poster.
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    // The film sits under a wash, so 720p (about 4 MB in all) serves every screen up to a large desktop.
+    // Only wider screens get the 1080p files (about 15 MB): webm where it plays, mp4 otherwise.
+    const small = window.matchMedia("(max-width: 1535px)").matches;
     const webm = video.canPlayType('video/webm; codecs="vp9"') !== "";
     const file = (part: "intro" | "loop") => `/hero/hero-${part}${small ? "-720.mp4" : webm ? ".webm" : ".mp4"}`;
     const toLoop = () => {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ClosingCta, PageIntro, lead } from "@/components/sections";
 import { Pill, Twin } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
-import { TRACKS } from "@/lib/content";
+import { TRACKS, countWord } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Tracks",
@@ -16,12 +16,12 @@ const INSTITUTE_AREAS = 5;
 export default function TracksPage() {
   return (
     <>
-      <PageIntro title="Seven tracks, one programme" shape={<Twin color="var(--lagoon)" className="size-56 sm:size-72" />}>
+      <PageIntro title={`${countWord(TRACKS.length, true)} tracks, one programme`} shape={<Twin color="var(--lagoon)" className="size-56 sm:size-72" />}>
         <p>
           Five follow the Institute&apos;s research areas. Two more give clinical and engineering work a home. Pick the
           one closest to your work; reviewers can move a submission if another suits it better.
         </p>
-        <p className="mt-4 text-base text-parchment/65">The track list is provisional until the call for research opens in full.</p>
+        <p className="mt-4 text-base text-parchment/65">The track list is provisional and may change before the programme is published.</p>
       </PageIntro>
 
       <section className="bg-parchment py-16 md:py-24">
