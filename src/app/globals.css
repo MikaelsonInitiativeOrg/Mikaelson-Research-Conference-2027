@@ -59,9 +59,9 @@ body {
   background: var(--teal); /* until the film's poster arrives */
 }
 
-/* A teal wash over the film, heaviest behind the words, so parchment text keeps its contrast. */
+/* A light teal wash over the film, heaviest at the top, so the film shows through and parchment text still reads. */
 .hero-wash {
-  background: linear-gradient(180deg, rgb(0 62 69 / 0.88) 0%, rgb(0 62 69 / 0.76) 62%, rgb(0 62 69 / 0.5) 100%);
+  background: linear-gradient(180deg, rgb(0 62 69 / 0.62) 0%, rgb(0 62 69 / 0.5) 62%, rgb(0 62 69 / 0.28) 100%);
 }
 
 .rise {
