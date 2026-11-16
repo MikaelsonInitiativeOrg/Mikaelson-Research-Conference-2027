@@ -30,7 +30,7 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
   );
 }
 
-export function SubmissionForm({ initialCapacity }: { initialCapacity: string }) {
+export function SubmissionForm({ initialCapacity, initialTrack }: { initialCapacity: string; initialTrack: string }) {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [reference, setReference] = useState("");
@@ -138,7 +138,7 @@ export function SubmissionForm({ initialCapacity }: { initialCapacity: string })
 
       <div className="grid gap-6 sm:grid-cols-2">
         <Field id="track" label="Track" error={errors.track}>
-          <select id="track" name="track" defaultValue="" className={control} {...invalid("track")}>
+          <select id="track" name="track" defaultValue={initialTrack} className={control} {...invalid("track")}>
             <option value="" disabled>Choose a track</option>
             {TRACKS.map((t) => (
               <option key={t.id} value={t.id}>{t.title}</option>

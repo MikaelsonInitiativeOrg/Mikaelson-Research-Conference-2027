@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SubmissionForm } from "@/components/submission-form";
-import { CAPACITIES, CONFERENCE } from "@/lib/content";
+import { CAPACITIES, CONFERENCE, TRACKS } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Submit research",
@@ -8,8 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default async function SubmitPage({ searchParams }: PageProps<"/submit">) {
-  const { capacity } = await searchParams;
+  const { capacity, track } = await searchParams;
   const initialCapacity = CAPACITIES.some((c) => c.id === capacity) ? (capacity as string) : "";
+  const initialTrack = TRACKS.some((t) => t.id === track) ? (track as string) : "";
 
   return (
     <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-12 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-16 lg:pt-16">
@@ -27,7 +28,7 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
           .
         </p>
       </div>
-      <SubmissionForm initialCapacity={initialCapacity} />
+      <SubmissionForm initialCapacity={initialCapacity} initialTrack={initialTrack} />
     </div>
   );
 }

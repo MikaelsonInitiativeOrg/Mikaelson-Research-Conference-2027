@@ -33,10 +33,10 @@ export function SiteFooter() {
 
         <nav aria-label="Conference" className="mt-10 flex flex-wrap justify-center gap-x-7 gap-y-3 text-base">
           <Link href="/submit" className="hover:text-turquoise">Submit research</Link>
-          <Link href="/#programme" className="hover:text-turquoise">Programme</Link>
-          <Link href="/#tracks" className="hover:text-turquoise">Tracks</Link>
-          <Link href="/#speakers" className="hover:text-turquoise">Speakers</Link>
-          <Link href="/#partners" className="hover:text-turquoise">Partners</Link>
+          <Link href="/programme" className="hover:text-turquoise">Programme</Link>
+          <Link href="/tracks" className="hover:text-turquoise">Tracks</Link>
+          <Link href="/speakers" className="hover:text-turquoise">Speakers</Link>
+          <Link href="/partners" className="hover:text-turquoise">Partners</Link>
           <Link href="/#faq" className="hover:text-turquoise">Questions</Link>
         </nav>
 

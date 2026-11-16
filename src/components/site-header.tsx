@@ -2,20 +2,22 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowBadge } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
 
 const LINKS = [
   { href: "/#capacities", label: "Who it's for" },
-  { href: "/#programme", label: "Programme" },
-  { href: "/#tracks", label: "Tracks" },
-  { href: "/#speakers", label: "Speakers" },
-  { href: "/#partners", label: "Partners" },
+  { href: "/programme", label: "Programme" },
+  { href: "/tracks", label: "Tracks" },
+  { href: "/speakers", label: "Speakers" },
+  { href: "/partners", label: "Partners" },
   { href: "/#faq", label: "Questions" },
 ];
 
 export function SiteHeader() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -56,7 +58,8 @@ export function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-teal"
+              aria-current={pathname === link.href ? "page" : undefined}
+              className="text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-teal aria-[current]:font-semibold aria-[current]:text-teal"
             >
               {link.label}
             </Link>
@@ -97,8 +100,9 @@ export function SiteHeader() {
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={pathname === link.href ? "page" : undefined}
                 onClick={() => setOpen(false)}
-                className="rounded-2xl px-4 py-3 text-base font-medium text-ink hover:bg-parchment"
+                className="rounded-2xl px-4 py-3 text-base font-medium text-ink hover:bg-parchment aria-[current]:bg-parchment aria-[current]:font-semibold aria-[current]:text-teal"
               >
                 {link.label}
               </Link>
