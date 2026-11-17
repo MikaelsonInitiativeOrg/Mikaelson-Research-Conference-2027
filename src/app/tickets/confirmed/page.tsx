@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import { PageIntro } from "@/components/sections";
 import { TicketStub } from "@/components/ticket-stub";
 import { ButtonLink } from "@/components/ui/button";
 import { CONFERENCE } from "@/lib/content";
+import { confirmTicketPayment } from "@/lib/ticket-paid";
 import { TICKET_REFERENCE } from "@/lib/tickets";
 
 export const metadata: Metadata = { title: "Your ticket", robots: { index: false } };
@@ -39,6 +41,8 @@ export default async function TicketConfirmedPage({ searchParams }: PageProps<"/
   const valid = typeof reference === "string" && TICKET_REFERENCE.test(reference);
   const outcome = valid ? await verify(reference) : "unpaid";
   const paid = typeof outcome === "object" ? outcome : null;
+  // Paystack has confirmed it, so record the payment and send the ticket (once, whichever of this page and the webhook gets there first).
+  if (paid && valid) after(() => confirmTicketPayment(reference).catch((error) => console.error("Confirming a paid ticket failed:", error)));
 
   return (
     <>

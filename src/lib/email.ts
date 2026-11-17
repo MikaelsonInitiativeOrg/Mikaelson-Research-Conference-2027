@@ -1,0 +1,189 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { CAPACITIES, CONFERENCE, FORMATS, TICKETS, TRACKS } from "@/lib/content";
+
+/**
+ * Email, sent through Resend. It needs RESEND_API_KEY and EMAIL_FROM (an address on a domain
+ * verified in Resend, e.g. "Research Conference 2027 <conference@mikaelsongroup.com>").
+ * Replies go to the Institute. Without a key, local development writes each email to
+ * .data/outbox so it can be opened in a browser; in production the email is skipped and logged.
+ */
+
+type Email = { to: string; subject: string; heading: string; intro: string; rows?: [string, string][]; body?: string[]; replyTo?: string };
+
+export const notifyAddress = () => process.env.NOTIFY_EMAIL || CONFERENCE.email;
+
+const esc = (value: string) =>
+  value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+const label = (list: { id: string; label?: string; title?: string }[], id: string) => {
+  const item = list.find((x) => x.id === id);
+  return item?.title ?? item?.label ?? id;
+};
+
+function render({ heading, intro, rows = [], body = [] }: Email) {
+  const html = `<!doctype html><html><body style="margin:0;background:#e9e1d8;font-family:Inter,Arial,sans-serif;color:#14262a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e9e1d8;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
+<tr><td style="height:10px;background-color:#ffe665;background:repeating-linear-gradient(90deg,#ffe665 0 24px,#003e45 24px 48px,#5ce1e6 48px 72px,#0e7c88 72px 96px)"></td></tr>
+<tr><td style="background:#003e45;padding:28px 28px 24px;color:#e9e1d8">
+<p style="margin:0;font-size:13px;color:#5ce1e6">${esc(CONFERENCE.host)}</p>
+<h1 style="margin:6px 0 0;font-size:26px;line-height:1.15;color:#ffffff">${esc(heading)}</h1></td></tr>
+<tr><td style="padding:24px 28px 8px;font-size:16px;line-height:1.55">
+<p style="margin:0 0 16px">${esc(intro)}</p>
+${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #d6dcdc;margin:0 0 16px">${rows
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #d6dcdc;color:#3f5357;font-size:14px;vertical-align:top;width:34%">${esc(k)}</td><td style="padding:10px 0;border-bottom:1px solid #d6dcdc;font-weight:600;white-space:pre-wrap">${esc(v)}</td></tr>`,
+    )
+    .join("")}</table>` : ""}
+${body.map((p) => `<p style="margin:0 0 16px">${esc(p)}</p>`).join("")}
+</td></tr>
+<tr><td style="padding:0 28px 28px;font-size:13px;color:#3f5357">${esc(CONFERENCE.name)}. Reply to this email to reach the Institute.</td></tr>
+</table></td></tr></table></body></html>`;
+  const text = [heading, "", intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", ...body, "", CONFERENCE.name].join("\n");
+  return { html, text };
+}
+
+async function send(email: Email) {
+  const { html, text } = render(email);
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+
+  if (!key || !from) {
+    if (process.env.NODE_ENV !== "production") {
+      const dir = path.join(process.cwd(), ".data", "outbox");
+      await mkdir(dir, { recursive: true });
+      const file = `${new Date().toISOString().replace(/[:.]/g, "-")}-${email.to.replace(/[^a-z0-9@.]/gi, "_")}.html`;
+      await writeFile(path.join(dir, file), `<!-- To: ${esc(email.to)} | Subject: ${esc(email.subject)} -->\n${html}`);
+      return;
+    }
+    console.warn(`Email not sent (RESEND_API_KEY or EMAIL_FROM missing): ${email.subject}`);
+    return;
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to: [email.to], reply_to: email.replyTo ?? CONFERENCE.email, subject: email.subject, html, text }),
+  });
+  if (!response.ok) console.error(`Email failed (${response.status}): ${email.subject}: ${await response.text().catch(() => "")}`);
+}
+
+/** Sends every email and never throws: a failed email must not undo a saved submission. */
+export async function sendAll(emails: Email[]) {
+  const results = await Promise.allSettled(emails.map(send));
+  for (const result of results) if (result.status === "rejected") console.error("Email failed:", result.reason);
+}
+
+const when = () => [
+  ["Dates", CONFERENCE.dateLabel ?? "To be announced"],
+  ["Venue", CONFERENCE.venue ?? "To be announced"],
+] as [string, string][];
+
+// ── Submissions ──
+
+type Submission = { reference: string; name: string; email: string; capacity: string; organisation: string; track: string; format: string; title: string; abstract: string };
+
+export function submissionEmails(s: Submission): Email[] {
+  const rows: [string, string][] = [
+    ["Reference", s.reference],
+    ["Title", s.title],
+    ["Track", label(TRACKS, s.track)],
+    ["Way to present", label(FORMATS, s.format)],
+    ["Submitting as", label(CAPACITIES, s.capacity)],
+  ];
+  return [
+    {
+      to: s.email,
+      subject: `Abstract received: ${s.reference}`,
+      heading: "Your abstract is in",
+      intro: `Thank you, ${s.name}. We have received your abstract for the ${CONFERENCE.shortName}. Keep the reference below and quote it if you write to us.`,
+      rows,
+      body: ["Reviewers from your field read it next, with a second reader from outside it. You will hear the decision by email."],
+    },
+    {
+      to: notifyAddress(),
+      replyTo: s.email,
+      subject: `New abstract ${s.reference}: ${s.title}`,
+      heading: "New abstract submitted",
+      intro: `${s.name} (${s.email}) sent an abstract.`,
+      rows: [...rows, ["Organisation", s.organisation || "Not given"], ["Abstract", s.abstract]],
+    },
+  ];
+}
+
+// ── Interest ──
+
+export function interestEmails(email: string): Email[] {
+  return [
+    {
+      to: email,
+      subject: `You are on the list for the ${CONFERENCE.shortName}`,
+      heading: "You are on the list",
+      intro: "Thank you for registering your interest. We will email you as soon as the dates, venue and registration are announced.",
+      rows: when(),
+    },
+    {
+      to: notifyAddress(),
+      replyTo: email,
+      subject: `New interest sign-up: ${email}`,
+      heading: "New interest sign-up",
+      intro: `${email} asked to hear when the dates, venue and registration are announced.`,
+    },
+  ];
+}
+
+// ── Tickets ──
+
+type TicketOrder = { reference: string; name: string; email: string; capacity: string; ticket: string; quantity: number; amountLabel: string };
+
+const ticketRows = (t: TicketOrder): [string, string][] => [
+  ["Reference", t.reference],
+  ["Ticket", TICKETS.find((x) => x.id === t.ticket)?.title ?? t.ticket],
+  ["Name on the ticket", t.name],
+  ["Admits", String(t.quantity)],
+  ...when(),
+];
+
+export function ticketReservedEmails(t: TicketOrder): Email[] {
+  return [
+    {
+      to: t.email,
+      subject: `Ticket reserved: ${t.reference}`,
+      heading: "Your ticket is reserved",
+      intro: `Thank you, ${t.name}. Your place at the ${CONFERENCE.shortName} is held. Nothing has been charged.`,
+      rows: [...ticketRows(t), ["Price", t.amountLabel]],
+      body: ["Ticket prices have not been announced. We will email you when they are, so you can pay and confirm your place. Keep your reference until then."],
+    },
+    {
+      to: notifyAddress(),
+      replyTo: t.email,
+      subject: `Ticket reserved ${t.reference}: ${t.name} x${t.quantity}`,
+      heading: "New ticket reservation",
+      intro: `${t.name} (${t.email}) reserved ${t.quantity === 1 ? "a ticket" : `${t.quantity} tickets`}.`,
+      rows: [...ticketRows(t), ["Attending as", t.capacity ? label(CAPACITIES, t.capacity) : "Not given"]],
+    },
+  ];
+}
+
+export function ticketPaidEmails(t: TicketOrder): Email[] {
+  return [
+    {
+      to: t.email,
+      subject: `Your ticket is confirmed: ${t.reference}`,
+      heading: "Your ticket is confirmed",
+      intro: `Thank you, ${t.name}. Your payment cleared and your place at the ${CONFERENCE.shortName} is confirmed.`,
+      rows: [...ticketRows(t), ["Paid", t.amountLabel]],
+      body: ["Bring this reference with you to the conference."],
+    },
+    {
+      to: notifyAddress(),
+      replyTo: t.email,
+      subject: `Ticket paid ${t.reference}: ${t.name} x${t.quantity} (${t.amountLabel})`,
+      heading: "Ticket paid",
+      intro: `${t.name} (${t.email}) paid for ${t.quantity === 1 ? "a ticket" : `${t.quantity} tickets`}.`,
+      rows: [...ticketRows(t), ["Paid", t.amountLabel], ["Attending as", t.capacity ? label(CAPACITIES, t.capacity) : "Not given"]],
+    },
+  ];
+}

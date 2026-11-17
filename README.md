@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mikaelson Institute Research Conference 2027
 
-## Getting Started
-
-First, run the development server:
+The conference site, live at https://conference.mikaelsongroup.com. Next.js 16 (App Router), Tailwind v4.
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+All conference copy (dates, venue, tracks, tickets, sponsor tiers) lives in `src/lib/content.ts`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Set these in the Vercel project, then redeploy. For local development, `vercel env pull` writes them to `.env.local`.
 
-## Learn More
+| Variable | What it does |
+| --- | --- |
+| `DATABASE_URL` | Neon Postgres, set by the Neon integration. Stores submissions, ticket orders and the interest list. Tables are created on first use. |
+| `RESEND_API_KEY` | Resend, set by the Resend integration. Sends every email. |
+| `EMAIL_FROM` | The sender, on a domain verified in Resend, e.g. `Research Conference 2027 <conference@mikaelsongroup.com>`. |
+| `NOTIFY_EMAIL` | Optional. Where the Institute's copies go. Defaults to the address in `content.ts`. |
+| `PAYSTACK_SECRET_KEY` | Paystack. Only needed once ticket prices are set in `content.ts`. |
 
-To learn more about Next.js, take a look at the following resources:
+Without `DATABASE_URL`, local development saves to `.data/*.jsonl`; production tells people to email instead.
+Without `RESEND_API_KEY` and `EMAIL_FROM`, local development writes each email to `.data/outbox/` so it can be opened in a browser; production skips email and logs it.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Emails
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| When | To the person | To the Institute |
+| --- | --- | --- |
+| An abstract is submitted | Confirmation with the reference and details | The full submission, including the abstract |
+| A ticket is reserved (no price yet) | Ticket details and reference; nothing charged | The reservation |
+| A ticket is paid | Confirmed ticket with amount paid | The payment |
+| Someone registers interest | Confirmation they are on the list | The sign-up |
 
-## Deploy on Vercel
+Replies to any of these go to the Institute.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Paystack
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Set the webhook URL in the Paystack dashboard to `https://conference.mikaelsongroup.com/api/paystack/webhook`, so a payment is confirmed even if the buyer closes the tab before returning to the site.

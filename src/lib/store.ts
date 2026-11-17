@@ -1,19 +1,67 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { db, hasDatabase } from "@/lib/db";
 
 /**
- * Where form entries go. In local development they are appended to a
- * gitignored .data/<name>.jsonl file so the forms work end to end. No
- * production storage is connected yet, so in production this reports
- * "unavailable" and the forms tell people to email instead of pretending
- * the entry was saved.
+ * Where form entries are kept: the Neon database when DATABASE_URL is set. Local development
+ * without it appends to a gitignored .data/<name>.jsonl file so the forms still work end to end.
+ * In production without a database the routes say so, and people are told to email instead.
  */
-export async function saveEntry(name: "submissions" | "interest" | "tickets", entry: Record<string, unknown>) {
-  if (process.env.NODE_ENV === "production") return { ok: false as const };
+
+export const canStore = () => hasDatabase() || process.env.NODE_ENV !== "production";
+
+async function toFile(name: string, entry: Record<string, unknown>) {
   const dir = path.join(process.cwd(), ".data");
   await mkdir(dir, { recursive: true });
   await appendFile(path.join(dir, `${name}.jsonl`), JSON.stringify({ ...entry, receivedAt: new Date().toISOString() }) + "\n");
-  return { ok: true as const };
+}
+
+export type SubmissionRow = {
+  reference: string; name: string; email: string; capacity: string; organisation: string;
+  track: string; format: string; title: string; abstract: string;
+};
+
+export async function saveSubmission(entry: SubmissionRow) {
+  if (!hasDatabase()) return toFile("submissions", entry);
+  const sql = await db();
+  await sql`insert into submissions ${sql(entry)}`;
+}
+
+/** Adds an email to the interest list. Returns false when it was already on it. */
+export async function saveInterest(email: string) {
+  if (!hasDatabase()) {
+    await toFile("interest", { email });
+    return true;
+  }
+  const sql = await db();
+  const rows = await sql`insert into interest (email) values (${email.toLowerCase()}) on conflict (email) do nothing returning email`;
+  return rows.length > 0;
+}
+
+export type TicketRow = {
+  reference: string; status: "reserved" | "pending" | "paid"; name: string; email: string; capacity: string;
+  ticket: string; quantity: number; amount: number | null; currency: string;
+};
+
+export async function saveTicket(entry: TicketRow) {
+  if (!hasDatabase()) return toFile("tickets", entry);
+  const sql = await db();
+  await sql`insert into tickets ${sql(entry)}`;
+}
+
+/**
+ * Marks a Paystack order paid. Returns the order only the first time, so the confirmation page and
+ * the webhook can both call it and the buyer still gets one email.
+ */
+export async function markTicketPaid(reference: string) {
+  if (!hasDatabase()) return null;
+  const sql = await db();
+  const rows = await sql<(TicketRow & { amount: string | null })[]>`
+    update tickets set status = 'paid', paid_at = now()
+    where reference = ${reference} and status <> 'paid'
+    returning reference, status, name, email, capacity, ticket, quantity, amount, currency`;
+  if (!rows[0]) return null;
+  return { ...rows[0], amount: rows[0].amount === null ? null : Number(rows[0].amount) };
 }
 
 export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);

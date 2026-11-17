@@ -122,7 +122,7 @@ export function SubmissionForm({ initialCapacity, initialTrack }: { initialCapac
       <div ref={(el) => el?.focus()} tabIndex={-1} className="rounded-[2rem] bg-teal p-8 text-parchment outline-none sm:p-12">
         <h2 className="font-display text-[2.25rem] leading-tight font-bold">Abstract sent</h2>
         <p className="mt-3 max-w-md text-[1.0625rem] leading-relaxed text-parchment/85">
-          Keep this reference. Quote it if you write to us about your submission.
+          Keep this reference. Quote it if you write to us about your submission. A copy is on its way to your email.
         </p>
         <p className="mt-6 inline-block bg-yellow px-4 pt-2 pb-1 font-display text-[1.75rem] font-bold tracking-wide text-teal">{reference}</p>
         <p className="mt-6 max-w-md text-base leading-relaxed text-parchment/85">

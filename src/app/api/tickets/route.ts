@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { after } from "next/server";
 import { CAPACITIES, CONFERENCE, MAX_TICKETS_PER_ORDER, TICKETS } from "@/lib/content";
-import { isEmail, saveEntry } from "@/lib/store";
+import { sendAll, ticketReservedEmails } from "@/lib/email";
+import { canStore, isEmail, saveTicket } from "@/lib/store";
+import { priceLabel } from "@/lib/tickets";
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
@@ -37,14 +40,40 @@ export async function POST(request: Request) {
   const reference = `MIRC27-T-${randomBytes(4).toString("hex").toUpperCase()}`;
   const byEmail = `Email ${CONFERENCE.email} and we will hold your place by hand.`;
 
+  const order = {
+    reference,
+    name: entry.name,
+    email: entry.email,
+    capacity: entry.capacity,
+    ticket: ticket.id,
+    quantity: entry.quantity,
+    amount: ticket.price === null ? null : ticket.price * entry.quantity,
+    currency: ticket.currency,
+  };
+
+  if (!canStore()) return Response.json({ message: `Online tickets are not switched on yet. ${byEmail}` }, { status: 503 });
+
   if (ticket.price === null) {
-    const saved = await saveEntry("tickets", { reference, status: "reserved", ...entry });
-    if (!saved.ok) return Response.json({ message: `Online reservations are not switched on yet. ${byEmail}` }, { status: 503 });
+    try {
+      await saveTicket({ ...order, status: "reserved" });
+    } catch (error) {
+      console.error("Saving a ticket reservation failed:", error);
+      return Response.json({ message: `Your ticket was not reserved because of a fault on our side. Try again in a moment. ${byEmail}` }, { status: 500 });
+    }
+    after(() => sendAll(ticketReservedEmails({ ...order, amountLabel: priceLabel(ticket, entry.quantity) })));
     return Response.json({ reference, reserved: true });
   }
 
   const key = process.env.PAYSTACK_SECRET_KEY;
   if (!key) return Response.json({ message: `Online payment is not switched on yet. ${byEmail}` }, { status: 503 });
+
+  // The order is recorded before payment, so a paid reference always has a buyer to match.
+  try {
+    await saveTicket({ ...order, status: "pending" });
+  } catch (error) {
+    console.error("Saving a ticket order failed:", error);
+    return Response.json({ message: "Payment could not be started, so nothing was charged. Try again in a moment." }, { status: 500 });
+  }
 
   try {
     const response = await fetch("https://api.paystack.co/transaction/initialize", {

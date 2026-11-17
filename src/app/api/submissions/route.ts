@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
+import { after } from "next/server";
 import { CAPACITIES, CONFERENCE, FORMATS, TRACKS } from "@/lib/content";
-import { countWords, isEmail, saveEntry } from "@/lib/store";
+import { submissionEmails, sendAll } from "@/lib/email";
+import { canStore, countWords, isEmail, saveSubmission } from "@/lib/store";
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
@@ -37,13 +39,25 @@ export async function POST(request: Request) {
     return Response.json({ message: "Check the highlighted fields and send again.", errors }, { status: 422 });
   }
 
-  const reference = `MIRC27-${randomBytes(3).toString("hex").toUpperCase()}`;
-  const saved = await saveEntry("submissions", { reference, ...entry });
-  if (!saved.ok) {
+  if (!canStore()) {
     return Response.json(
       { message: `Online submission is not switched on yet. Email your abstract to ${CONFERENCE.email} and it will be logged by hand.` },
       { status: 503 },
     );
   }
+
+  const reference = `MIRC27-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const submission = { reference, ...entry };
+  try {
+    await saveSubmission(submission);
+  } catch (error) {
+    console.error("Saving a submission failed:", error);
+    return Response.json(
+      { message: `Your abstract was not saved because of a fault on our side. Try again in a moment, or email it to ${CONFERENCE.email}.` },
+      { status: 500 },
+    );
+  }
+  // The confirmation and the Institute's copy go out after the reply, so the author is not kept waiting.
+  after(() => sendAll(submissionEmails(submission)));
   return Response.json({ reference });
 }

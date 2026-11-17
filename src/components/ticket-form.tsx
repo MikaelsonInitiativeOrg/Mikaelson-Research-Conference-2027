@@ -76,7 +76,7 @@ export function TicketForm() {
       <div ref={(el) => el?.focus()} tabIndex={-1} className="mx-auto max-w-md outline-none">
         <h2 className="font-display text-[2.25rem] leading-tight font-bold text-teal">Ticket reserved</h2>
         <p className="mt-3 mb-7 text-[1.0625rem] leading-relaxed text-ink-muted">
-          Keep this reference. Nothing has been charged. We will email you when the price is announced, so you can
+          Keep this reference; a copy is on its way to your email. Nothing has been charged. We will email you when the price is announced, so you can
           pay and confirm your place.
         </p>
         <TicketStub price={priceLabel(ticket, reserved.quantity)} holder={reserved.name} reference={reserved.reference} quantity={reserved.quantity} ticketTitle={ticket.title} />
