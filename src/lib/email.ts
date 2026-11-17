@@ -9,7 +9,12 @@ import { CAPACITIES, CONFERENCE, FORMATS, TICKETS, TRACKS } from "@/lib/content"
  * .data/outbox so it can be opened in a browser; in production the email is skipped and logged.
  */
 
-type Email = { to: string; subject: string; heading: string; intro: string; rows?: [string, string][]; body?: string[]; replyTo?: string };
+type Email = {
+  to: string; subject: string; heading: string; intro: string;
+  rows?: [string, string][]; body?: string[]; replyTo?: string;
+  /** A button, e.g. a sign-in link. Shown after the intro. */
+  action?: { label: string; href: string };
+};
 
 export const notifyAddress = () => process.env.NOTIFY_EMAIL || CONFERENCE.email;
 
@@ -21,7 +26,7 @@ const label = (list: { id: string; label?: string; title?: string }[], id: strin
   return item?.title ?? item?.label ?? id;
 };
 
-function render({ heading, intro, rows = [], body = [] }: Email) {
+function render({ heading, intro, rows = [], body = [], action }: Email) {
   const html = `<!doctype html><html><body style="margin:0;background:#e9e1d8;font-family:Inter,Arial,sans-serif;color:#14262a">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e9e1d8;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
@@ -31,6 +36,7 @@ function render({ heading, intro, rows = [], body = [] }: Email) {
 <h1 style="margin:6px 0 0;font-size:26px;line-height:1.15;color:#ffffff">${esc(heading)}</h1></td></tr>
 <tr><td style="padding:24px 28px 8px;font-size:16px;line-height:1.55">
 <p style="margin:0 0 16px">${esc(intro)}</p>
+${action ? `<p style="margin:0 0 20px"><a href="${esc(action.href)}" style="display:inline-block;background:#ffe665;color:#003e45;border:1px solid #003e45;border-radius:999px;padding:12px 24px;font-weight:700;text-decoration:none">${esc(action.label)}</a></p>` : ""}
 ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #d6dcdc;margin:0 0 16px">${rows
     .map(
       ([k, v]) =>
@@ -41,7 +47,7 @@ ${body.map((p) => `<p style="margin:0 0 16px">${esc(p)}</p>`).join("")}
 </td></tr>
 <tr><td style="padding:0 28px 28px;font-size:13px;color:#3f5357">${esc(CONFERENCE.name)}. Reply to this email to reach the Institute.</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [heading, "", intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), "", ...body, "", CONFERENCE.name].join("\n");
+  const text = [heading, "", intro, "", ...(action ? [`${action.label}: ${action.href}`, ""] : []), ...rows.map(([k, v]) => `${k}: ${v}`), "", ...body, "", CONFERENCE.name].join("\n");
   return { html, text };
 }
 
@@ -186,4 +192,49 @@ export function ticketPaidEmails(t: TicketOrder): Email[] {
       rows: [...ticketRows(t), ["Paid", t.amountLabel], ["Attending as", t.capacity ? label(CAPACITIES, t.capacity) : "Not given"]],
     },
   ];
+}
+
+// ── Paper decisions ──
+
+type Decided = { reference: string; name: string; email: string; title: string; track: string; format: string };
+
+/** Sent to the author when an abstract is accepted or declined in the admin area. */
+export function decisionEmail(s: Decided, decision: "accepted" | "declined"): Email {
+  const rows: [string, string][] = [
+    ["Reference", s.reference],
+    ["Title", s.title],
+    ["Track", label(TRACKS, s.track)],
+    ["Way to present", label(FORMATS, s.format)],
+  ];
+  if (decision === "accepted") {
+    return {
+      to: s.email,
+      subject: `Abstract accepted: ${s.reference}`,
+      heading: "Your abstract is accepted",
+      intro: `Congratulations, ${s.name}. Your abstract has been accepted for the ${CONFERENCE.shortName}.`,
+      rows,
+      body: ["We will write to you with your session and what to prepare. Keep your reference and quote it if you write to us."],
+    };
+  }
+  return {
+    to: s.email,
+    subject: `A decision on your abstract: ${s.reference}`,
+    heading: "A decision on your abstract",
+    intro: `Thank you, ${s.name}, for sending your abstract to the ${CONFERENCE.shortName}. After review, we are not able to include it in this year's programme.`,
+    rows,
+    body: ["We know the work behind every abstract, and we are grateful you shared yours. You are still welcome to attend the conference."],
+  };
+}
+
+// ── Admin sign-in ──
+
+export function signInEmail(to: string, href: string): Email {
+  return {
+    to,
+    subject: `Sign in to the ${CONFERENCE.shortName} admin`,
+    heading: "Sign in to the admin",
+    intro: "Use the button below to sign in. The link works once and expires in 15 minutes.",
+    action: { label: "Sign in", href },
+    body: ["If you did not ask to sign in, ignore this email. Nobody can sign in without the link."],
+  };
 }

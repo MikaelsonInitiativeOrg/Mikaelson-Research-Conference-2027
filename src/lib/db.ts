@@ -48,6 +48,36 @@ const SCHEMA = `
     paid_at    timestamptz
   );
   create index if not exists tickets_email on tickets (lower(email));
+
+  -- Added for the admin area. "add column if not exists" brings older tables up to date.
+  alter table submissions add column if not exists decided_at timestamptz;
+  alter table submissions add column if not exists decided_by text;
+  alter table tickets add column if not exists checked_in_at timestamptz;
+  alter table tickets add column if not exists cancelled_at timestamptz;
+
+  -- One-time sign-in links and signed-in sessions. Only hashes are stored, never the token itself.
+  create table if not exists admin_tokens (
+    token_hash text primary key,
+    email      text not null,
+    created_at timestamptz not null default now(),
+    expires_at timestamptz not null
+  );
+  create table if not exists admin_sessions (
+    id_hash    text primary key,
+    email      text not null,
+    created_at timestamptz not null default now(),
+    expires_at timestamptz not null
+  );
+
+  -- Every change made in the admin area: who did what, to which record, and when.
+  create table if not exists admin_log (
+    id         bigint generated always as identity primary key,
+    at         timestamptz not null default now(),
+    email      text not null,
+    action     text not null,
+    reference  text not null default '',
+    detail     text not null default ''
+  );
 `;
 
 /** The connection, with the tables in place. Throws if DATABASE_URL is not set. */

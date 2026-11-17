@@ -18,6 +18,7 @@ Set these in the Vercel project, then redeploy. For local development, `vercel e
 | `RESEND_API_KEY` | Resend, set by the Resend integration. Sends every email. |
 | `EMAIL_FROM` | The sender, on a domain verified in Resend, e.g. `Research Conference 2027 <conference@mikaelsongroup.com>`. |
 | `NOTIFY_EMAIL` | Optional. Where the Institute's copies go. Defaults to the address in `content.ts`. |
+| `ADMIN_EMAILS` | Optional. Comma-separated addresses that can sign in to `/admin`. Defaults to the Institute's address in `content.ts`. |
 | `PAYSTACK_SECRET_KEY` | Paystack. Only needed once ticket prices are set in `content.ts`. |
 
 Without `DATABASE_URL`, local development saves to `.data/*.jsonl`; production tells people to email instead.
@@ -33,6 +34,17 @@ Without `RESEND_API_KEY` and `EMAIL_FROM`, local development writes each email t
 | Someone registers interest | Confirmation they are on the list | The sign-up |
 
 Replies to any of these go to the Institute.
+
+## Admin
+
+`/admin` lists every paper, ticket order and interest sign-up, with search, filters and CSV export.
+
+- **Signing in:** enter your email at `/admin/sign-in` and you get a one-time link (valid 15 minutes). Only addresses in `ADMIN_EMAILS` get one. A session lasts 7 days, or until you sign out.
+- **Papers:** open one to read the abstract and set a decision. Accepting or declining emails the author; received and under review do not.
+- **Tickets:** check orders in at the door, or cancel and restore them. Cancelling does not refund a payment (do that in Paystack) and does not email the buyer.
+- **Activity:** every sign-in, decision, ticket change and export, with who did it.
+
+The admin needs `DATABASE_URL`. It is not indexed by search engines.
 
 ## Paystack
 

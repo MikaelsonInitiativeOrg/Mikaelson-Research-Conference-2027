@@ -8,6 +8,7 @@ export const CONFERENCE = {
   host: "Mikaelson Institute for African Studies",
   email: "institute@mikaelsoninitiative.org",
   instituteUrl: "https://institute.mikaelsoninitiative.org/",
+  siteUrl: "https://conference.mikaelsongroup.com",
   abstractWordLimit: 300,
   // Set these once they are decided. The home page then shows them, and a
   // countdown appears automatically when startDate is an ISO date-time.
