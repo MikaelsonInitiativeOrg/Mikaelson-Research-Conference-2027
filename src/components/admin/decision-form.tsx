@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { setDecision } from "@/app/admin/actions";
-import { Button } from "@/components/ui/button";
+import { CheckIcon } from "@/components/admin/icons";
+import { btn } from "@/components/admin/styles";
 
 type State = { error?: string; saved?: string } | null;
 const EMAILS = ["accepted", "declined"];
+const DOTS: Record<string, string> = { received: "bg-[#a1a1aa]", under_review: "bg-[#2e90fa]", accepted: "bg-[#12b76a]", declined: "bg-[#f04438]" };
 
 /** Choose a decision, then save. The button says when saving will also email the author. */
 export function DecisionForm({ reference, status, statuses }: { reference: string; status: string; statuses: readonly { id: string; label: string }[] }) {
@@ -15,36 +17,43 @@ export function DecisionForm({ reference, status, statuses }: { reference: strin
   const emails = changed && EMAILS.includes(choice);
 
   return (
-    <form action={action} className="rounded-2xl border border-teal/15 bg-paper p-5">
+    // Submitted by hand rather than through the form's action, so React does not reset the
+    // radios to their first-render values after saving.
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="rounded-lg border border-ws-line bg-ws-panel shadow-[0_1px_2px_rgb(0_0_0/0.03)]">
       <input type="hidden" name="reference" value={reference} />
-      <fieldset>
-        <legend className="font-display text-[1.375rem] font-bold text-teal">Decision</legend>
-        <div className="mt-3 grid gap-2">
-          {statuses.map((s) => (
-            <label
-              key={s.id}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-teal/20 px-3.5 text-[0.95rem] font-semibold text-teal transition-colors duration-150 hover:border-teal has-[:checked]:border-teal has-[:checked]:bg-teal has-[:checked]:text-parchment has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-lagoon"
-            >
-              <input type="radio" name="status" value={s.id} checked={choice === s.id} onChange={() => setChoice(s.id)} className="sr-only" />
-              {s.label}
-              {s.id === status && <span className="ml-auto text-sm font-normal opacity-75">Current</span>}
-            </label>
-          ))}
-        </div>
+      <fieldset className="p-2">
+        <legend className="px-2 pt-2 pb-1.5 text-sm font-semibold text-ws-text">Decision</legend>
+        {statuses.map((s) => (
+          <label
+            key={s.id}
+            className="flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-sm text-ws-text transition-colors duration-100 hover:bg-ws-subtle has-[:checked]:bg-ws-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ws-accent"
+          >
+            <input type="radio" name="status" value={s.id} checked={choice === s.id} onChange={() => setChoice(s.id)} className="sr-only" />
+            <span className={`size-2 rounded-full ${DOTS[s.id]}`} aria-hidden="true" />
+            <span className="flex-1">{s.label}</span>
+            {s.id === status && <span className="text-xs text-ws-muted">Current</span>}
+            {choice === s.id && s.id !== status && <CheckIcon className="size-4 text-ws-accent" />}
+          </label>
+        ))}
       </fieldset>
 
-      <p className="mt-4 text-[0.95rem] text-ink-muted">
-        {emails
-          ? `Saving emails the author that their abstract is ${choice}.`
-          : "Accepting or declining emails the author. Received and under review do not."}
-      </p>
-      <Button variant={emails ? "highlight" : "primary"} className="mt-4 w-full" disabled={!changed || pending}>
-        {pending ? "Saving…" : emails ? "Save and email the author" : "Save decision"}
-      </Button>
-      <p role="status" className="mt-3 text-[0.95rem]">
-        {state?.saved && <span className="text-[#1d5a26]">{state.saved}</span>}
-        {state?.error && <span className="text-[#a3261b]">{state.error}</span>}
-      </p>
+      <div className="border-t border-ws-line p-4">
+        <p className="text-xs leading-relaxed text-ws-muted">
+          {emails ? `Saving will email the author that their abstract is ${choice}.` : "Accepting or declining emails the author."}
+        </p>
+        <button className={btn("primary", "mt-3 w-full")} disabled={!changed || pending}>
+          {pending ? "Saving…" : emails ? "Save and email author" : "Save decision"}
+        </button>
+        {(state?.saved || state?.error) && (
+          <p role="status" className={`mt-2.5 text-xs ${state.error ? "text-[#b42318]" : "text-[#067647]"}`}>{state.saved ?? state.error}</p>
+        )}
+      </div>
     </form>
   );
 }

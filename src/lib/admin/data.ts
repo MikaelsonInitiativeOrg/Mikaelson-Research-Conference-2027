@@ -153,3 +153,14 @@ export async function listActivity(f: Filters) {
     limit ${limit} offset ${offset}`;
   return { rows, total: rows[0]?.total ?? 0, page };
 }
+
+/** The small numbers beside each section in the sidebar. */
+export async function navCounts() {
+  await requireAdmin();
+  const sql = await db();
+  const [row] = await sql<{ papers: number; tickets: number; interest: number }[]>`
+    select (select count(*) from submissions)::int as papers,
+           (select count(*) from tickets where status <> 'cancelled')::int as tickets,
+           (select count(*) from interest)::int as interest`;
+  return row;
+}

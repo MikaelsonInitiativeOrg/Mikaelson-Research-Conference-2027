@@ -2,8 +2,7 @@
 
 import { useActionState } from "react";
 import { requestLink } from "@/app/admin/actions";
-import { Button } from "@/components/ui/button";
-import { control } from "@/components/admin/control";
+import { btn, control } from "@/components/admin/styles";
 
 type State = { error?: string; sent?: string } | null;
 
@@ -12,29 +11,29 @@ export function SignInForm() {
 
   if (state?.sent) {
     return (
-      <div className="mt-4" role="status">
-        <p className="text-base text-ink">
-          If <strong className="break-words">{state.sent}</strong> can sign in, a link is on its way. It works once and expires in 15 minutes.
+      <div className="mt-2" role="status">
+        <p className="text-sm text-ws-text">
+          If <span className="font-medium break-words">{state.sent}</span> can sign in, a link is on its way. It works once and expires in 15 minutes.
         </p>
-        <p className="mt-3 text-[0.95rem] text-ink-muted">Nothing after a few minutes? Check spam, then make sure the address is on the admin list.</p>
+        <p className="mt-3 text-sm text-ws-muted">Nothing after a few minutes? Check spam, then make sure the address is on the admin list.</p>
       </div>
     );
   }
 
   return (
-    <form action={action} className="mt-5">
-      <p className="text-base text-ink-muted">Enter your email and we will send you a link to sign in. No password needed.</p>
-      <label htmlFor="email" className="mt-5 block text-[0.95rem] font-semibold text-teal">Email</label>
+    <form action={action}>
+      <p className="mt-1 text-sm text-ws-muted">We will email you a link to sign in. No password needed.</p>
+      <label htmlFor="email" className="mt-5 block text-sm font-medium text-ws-text">Email</label>
       <input
         id="email" name="email" type="email" autoComplete="email" required
         aria-invalid={state?.error ? true : undefined}
         aria-describedby={state?.error ? "email-error" : undefined}
-        className={`mt-2 ${control}`}
+        className={`mt-1.5 ${control}`}
       />
-      {state?.error && <p id="email-error" className="mt-1.5 text-[0.95rem] text-[#a3261b]">{state.error}</p>}
-      <Button variant="highlight" className="mt-5 w-full" disabled={pending}>
+      {state?.error && <p id="email-error" className="mt-1.5 text-sm text-[#b42318]">{state.error}</p>}
+      <button className={btn("primary", "mt-4 w-full")} disabled={pending}>
         {pending ? "Sending the link…" : "Email me a sign-in link"}
-      </Button>
+      </button>
     </form>
   );
 }

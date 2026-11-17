@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, PageTitle, Pager, SearchBar, Table, cell, fmtDate, readFilters } from "@/components/admin/ui";
-import { buttonClass } from "@/components/ui/button";
+import { FilterBar } from "@/components/admin/filter-bar";
+import { DownloadIcon } from "@/components/admin/icons";
+import { btn } from "@/components/admin/styles";
+import { PageBar, PageBody, Pager, Status, Table, cell, exportHref, fmtShort, readFilters, row } from "@/components/admin/ui";
 import { SUBMISSION_STATUSES, listSubmissions, statusLabel } from "@/lib/admin/data";
 import { CAPACITIES, TRACKS } from "@/lib/content";
 
@@ -15,38 +17,38 @@ const name = (list: { id: string; label?: string; title?: string }[], id: string
 export default async function PapersPage({ searchParams }: PageProps<"/admin/papers">) {
   const f = readFilters(await searchParams);
   const { rows, total, page } = await listSubmissions(f);
-  const exportHref = `/admin/export/papers?${new URLSearchParams(Object.entries({ q: f.q, status: f.status }).filter(([, v]) => v) as [string, string][])}`;
 
   return (
     <>
-      <PageTitle
-        title="Papers"
-        actions={<a href={exportHref} className={buttonClass("outline")} download>Export to CSV</a>}
-      >
-        Every abstract sent through the submit page. Open one to read it and record a decision.
-      </PageTitle>
-
-      <SearchBar q={f.q} status={f.status} statuses={SUBMISSION_STATUSES} placeholder="Search by title, name, email, organisation or reference" />
-
-      <Table head={["Paper", "Author", "Track", "Submitted", "Status"]} empty={!rows.length}>
-        {rows.map((p) => (
-          <tr key={p.reference} className="hover:bg-parchment-soft">
-            <td className={`${cell} max-w-[22rem]`}>
-              <Link href={`/admin/papers/${p.reference}`} className="font-semibold text-teal underline-offset-4 hover:underline">{p.title}</Link>
-              <span className="mt-0.5 block text-sm text-ink-muted">{p.reference}</span>
-            </td>
-            <td className={cell}>
-              {p.name}
-              <span className="block text-sm break-all text-ink-muted">{p.email}</span>
-              <span className="block text-sm text-ink-muted">{name(CAPACITIES, p.capacity)}</span>
-            </td>
-            <td className={`${cell} max-w-[14rem]`}>{name(TRACKS, p.track)}</td>
-            <td className={`${cell} whitespace-nowrap`}>{fmtDate(p.created_at)}</td>
-            <td className={cell}><Badge tone={p.status}>{statusLabel(SUBMISSION_STATUSES, p.status)}</Badge></td>
-          </tr>
-        ))}
-      </Table>
-      <Pager page={page} total={total} params={{ q: f.q, status: f.status }} />
+      <PageBar
+        crumbs={[{ label: "Papers" }]}
+        actions={<a href={exportHref("papers", { q: f.q, status: f.status })} className={btn("secondary")} download><DownloadIcon /> Export CSV</a>}
+      />
+      <PageBody wide>
+        <FilterBar q={f.q} status={f.status} statuses={SUBMISSION_STATUSES} placeholder="Search papers" />
+        <Table
+          head={["Title", "Author", "Track", "Submitted", "Status"]}
+          empty={!rows.length}
+          emptyText={f.q || f.status ? "No papers match these filters." : "No papers yet. They appear here as soon as someone submits."}
+        >
+          {rows.map((p) => (
+            <tr key={p.reference} className={row}>
+              <td className={`${cell} max-w-[26rem]`}>
+                <Link href={`/admin/papers/${p.reference}`} className="block truncate font-medium text-ws-text hover:underline hover:underline-offset-2">{p.title}</Link>
+                <span className="block text-xs text-ws-muted">{p.reference}</span>
+              </td>
+              <td className={`${cell} max-w-[14rem]`}>
+                <span className="block truncate text-ws-text">{p.name}</span>
+                <span className="block truncate text-xs text-ws-muted">{name(CAPACITIES, p.capacity)}</span>
+              </td>
+              <td className={`${cell} max-w-[14rem] truncate text-ws-muted`}>{name(TRACKS, p.track)}</td>
+              <td className={`${cell} whitespace-nowrap text-ws-muted tabular-nums`}>{fmtShort(p.created_at)}</td>
+              <td className={cell}><Status tone={p.status}>{statusLabel(SUBMISSION_STATUSES, p.status)}</Status></td>
+            </tr>
+          ))}
+        </Table>
+        <Pager page={page} total={total} params={{ q: f.q, status: f.status }} />
+      </PageBody>
     </>
   );
 }

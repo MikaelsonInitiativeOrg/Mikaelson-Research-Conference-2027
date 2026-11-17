@@ -1,96 +1,103 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Badge, PageTitle, fmtDate } from "@/components/admin/ui";
+import type { ReactNode } from "react";
+import { PageBar, PageBody, Panel, Status, fmtShort } from "@/components/admin/ui";
 import { SUBMISSION_STATUSES, TICKET_STATUSES, overview, statusLabel } from "@/lib/admin/data";
 
 export const metadata: Metadata = { title: "Overview" };
 
-function Stat({ label, value, href, children }: { label: string; value: number; href: string; children?: React.ReactNode }) {
+function Stat({ label, value, href, note }: { label: string; value: number; href: string; note: ReactNode }) {
   return (
-    <Link href={href} className="block rounded-2xl border border-teal/15 bg-paper p-5 transition-colors duration-150 hover:border-teal">
-      <p className="text-[0.95rem] font-semibold text-ink-muted">{label}</p>
-      <p className="mt-1 font-display text-[2.5rem] leading-none font-bold text-teal">{value.toLocaleString("en")}</p>
-      {children && <div className="mt-3 text-[0.95rem] text-ink-muted">{children}</div>}
+    <Link href={href} className="group rounded-lg border border-ws-line bg-ws-panel p-4 shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-colors duration-100 hover:border-ws-line-strong">
+      <p className="text-sm text-ws-muted">{label}</p>
+      <p className="mt-1.5 text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums text-ws-text">{value.toLocaleString("en")}</p>
+      <p className="mt-2 text-xs text-ws-muted">{note}</p>
     </Link>
   );
 }
 
-function Section({ title, href, children }: { title: string; href?: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-10">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="font-display text-[1.5rem] font-bold text-teal">{title}</h2>
-        {href && <Link href={href} className="text-[0.95rem] font-semibold text-lagoon underline underline-offset-4">See all</Link>}
-      </div>
-      <div className="mt-3 divide-y divide-teal/10 rounded-2xl border border-teal/15 bg-paper">{children}</div>
-    </section>
-  );
-}
+const SeeAll = ({ href }: { href: string }) => (
+  <Link href={href} className="text-xs font-medium text-ws-muted hover:text-ws-text">View all</Link>
+);
 
-const Empty = ({ children }: { children: React.ReactNode }) => <p className="px-5 py-6 text-ink-muted">{children}</p>;
+const Empty = ({ children }: { children: ReactNode }) => <p className="px-4 py-8 text-center text-sm text-ws-muted">{children}</p>;
 
 export default async function OverviewPage() {
   const o = await overview();
-  const paperBreakdown = SUBMISSION_STATUSES.map((s) => `${o.papers.byStatus[s.id] ?? 0} ${s.label.toLowerCase()}`).join(", ");
+  const waiting = (o.papers.byStatus.received ?? 0) + (o.papers.byStatus.under_review ?? 0);
 
   return (
     <>
-      <PageTitle title="Overview">Everything people have sent through the site, newest first.</PageTitle>
+      <PageBar crumbs={[{ label: "Overview" }]} />
+      <PageBody>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="Papers" value={o.papers.total} href="/admin/papers" note={`${waiting} waiting for a decision`} />
+          <Stat label="Accepted papers" value={o.papers.byStatus.accepted ?? 0} href="/admin/papers?status=accepted" note={`${o.papers.byStatus.declined ?? 0} declined`} />
+          <Stat label="People with tickets" value={o.tickets.people} href="/admin/tickets" note={`${o.tickets.orders} orders, ${o.tickets.checked_in} checked in`} />
+          <Stat label="Interest list" value={o.interest} href="/admin/interest" note="Waiting to hear the dates" />
+        </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Papers submitted" value={o.papers.total} href="/admin/papers">{paperBreakdown}</Stat>
-        <Stat label="Ticket orders" value={o.tickets.orders} href="/admin/tickets">{o.tickets.paid} paid. Cancelled orders are not counted.</Stat>
-        <Stat label="People with tickets" value={o.tickets.people} href="/admin/tickets">{o.tickets.checked_in} checked in at the door</Stat>
-        <Stat label="Interest list" value={o.interest} href="/admin/interest">Waiting to hear the dates and venue</Stat>
-      </div>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <Panel title="Latest papers" action={<SeeAll href="/admin/papers" />}>
+            {o.latestPapers.length ? (
+              <ul className="divide-y divide-ws-line">
+                {o.latestPapers.map((p) => (
+                  <li key={p.reference}>
+                    <Link href={`/admin/papers/${p.reference}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-100 hover:bg-ws-subtle/70">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-ws-text">{p.title}</span>
+                        <span className="block truncate text-xs text-ws-muted">{p.name}, {fmtShort(p.created_at)}</span>
+                      </span>
+                      <Status tone={p.status}>{statusLabel(SUBMISSION_STATUSES, p.status)}</Status>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No papers yet.</Empty>
+            )}
+          </Panel>
 
-      <div className="grid gap-x-8 lg:grid-cols-2">
-        <Section title="Latest papers" href="/admin/papers">
-          {o.latestPapers.length ? (
-            o.latestPapers.map((p) => (
-              <Link key={p.reference} href={`/admin/papers/${p.reference}`} className="block px-5 py-3.5 hover:bg-parchment-soft">
-                <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 font-semibold text-teal">{p.title}</span>
-                  <Badge tone={p.status}>{statusLabel(SUBMISSION_STATUSES, p.status)}</Badge>
-                </span>
-                <span className="mt-0.5 block text-[0.95rem] text-ink-muted">{p.name}, {fmtDate(p.created_at)}</span>
-              </Link>
-            ))
+          <Panel title="Latest tickets" action={<SeeAll href="/admin/tickets" />}>
+            {o.latestTickets.length ? (
+              <ul className="divide-y divide-ws-line">
+                {o.latestTickets.map((t) => (
+                  <li key={t.reference}>
+                    <Link href={`/admin/tickets/${t.reference}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-100 hover:bg-ws-subtle/70">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-ws-text">{t.name} <span className="font-normal text-ws-muted">× {t.quantity}</span></span>
+                        <span className="block truncate text-xs text-ws-muted">{t.reference}, {fmtShort(t.created_at)}</span>
+                      </span>
+                      <Status tone={t.status}>{statusLabel(TICKET_STATUSES, t.status)}</Status>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No tickets yet.</Empty>
+            )}
+          </Panel>
+        </div>
+
+        <Panel title="Recent activity" className="mt-4" action={<SeeAll href="/admin/activity" />}>
+          {o.log.length ? (
+            <ul className="divide-y divide-ws-line">
+              {o.log.map((l, i) => (
+                <li key={i} className="flex items-baseline gap-3 px-4 py-2.5 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="text-ws-text">{l.action}</span>
+                    {l.reference && <span className="text-ws-muted"> {l.reference}</span>}
+                    <span className="block truncate text-xs text-ws-muted">{l.email}{l.detail && `. ${l.detail}`}</span>
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-ws-muted">{fmtShort(l.at)}</span>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <Empty>No papers yet.</Empty>
+            <Empty>No changes made yet.</Empty>
           )}
-        </Section>
-
-        <Section title="Latest tickets" href="/admin/tickets">
-          {o.latestTickets.length ? (
-            o.latestTickets.map((t) => (
-              <Link key={t.reference} href={`/admin/tickets/${t.reference}`} className="block px-5 py-3.5 hover:bg-parchment-soft">
-                <span className="flex items-start justify-between gap-3">
-                  <span className="min-w-0 font-semibold text-teal">{t.name} <span className="font-normal text-ink-muted">× {t.quantity}</span></span>
-                  <Badge tone={t.status}>{statusLabel(TICKET_STATUSES, t.status)}</Badge>
-                </span>
-                <span className="mt-0.5 block text-[0.95rem] text-ink-muted">{t.reference}, {fmtDate(t.created_at)}</span>
-              </Link>
-            ))
-          ) : (
-            <Empty>No tickets yet.</Empty>
-          )}
-        </Section>
-      </div>
-
-      <Section title="Recent admin activity" href="/admin/activity">
-        {o.log.length ? (
-          o.log.map((l, i) => (
-            <p key={i} className="px-5 py-3 text-[0.95rem]">
-              <span className="font-semibold text-ink">{l.action}</span>
-              {l.reference && <span className="text-teal"> {l.reference}</span>}
-              <span className="text-ink-muted"> by {l.email}, {fmtDate(l.at)}{l.detail && `. ${l.detail}`}</span>
-            </p>
-          ))
-        ) : (
-          <Empty>No changes made yet.</Empty>
-        )}
-      </Section>
+        </Panel>
+      </PageBody>
     </>
   );
 }

@@ -29,6 +29,17 @@
   --color-ink-muted: var(--ink-muted);
   --color-yellow: var(--yellow);
 
+  /* The admin workspace: neutral greys, the Institute teal only as the accent. */
+  --color-ws-bg: #f7f7f8;
+  --color-ws-panel: #ffffff;
+  --color-ws-subtle: #f2f2f4;
+  --color-ws-line: #e6e6e9;
+  --color-ws-line-strong: #d4d4d8;
+  --color-ws-text: #18181b;
+  --color-ws-muted: #6b6b74;
+  --color-ws-accent: #003e45;
+  --color-ws-accent-hover: #00555e;
+
   --font-display: var(--font-baloo);
   --font-body: var(--font-inter);
 }

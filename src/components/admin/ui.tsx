@@ -1,97 +1,105 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { buttonClass } from "@/components/ui/button";
-import { control } from "@/components/admin/control";
+import { ChevronIcon } from "@/components/admin/icons";
+import { btn } from "@/components/admin/styles";
 import { PAGE_SIZE } from "@/lib/admin/data";
 
-/** Shared pieces for the admin area: dates, page titles, the search bar, tables, badges and paging. */
+/** Shared pieces for the admin workspace: dates, the page bar, tables, status pills, paging and property lists. */
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos", timeZoneName: "short",
-});
-export const fmtDate = (d: Date | string | null) => (d ? dateFormat.format(new Date(d)) : "");
+const TZ = "Africa/Lagos";
+const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TZ, timeZoneName: "short" });
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ });
+
+export const fmtDate = (d: Date | string | null) => (d ? longDate.format(new Date(d)) : "");
+export const fmtShort = (d: Date | string | null) => (d ? shortDate.format(new Date(d)) : "");
 
 export const money = (amount: number | null, currency: string) =>
   amount === null ? "No price yet" : new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
 
-
-export function PageTitle({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+/** The bar at the top of each page: where you are, and the page's actions. */
+export function PageBar({ crumbs, actions }: { crumbs: { label: string; href?: string }[]; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="font-display text-[2rem] leading-tight font-bold text-teal">{title}</h1>
-        {children && <div className="mt-1 text-base text-ink-muted">{children}</div>}
-      </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    <div className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-ws-line bg-ws-panel/90 px-4 py-2.5 backdrop-blur sm:px-6">
+      <nav aria-label="Breadcrumb" className="min-w-0">
+        <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+          {crumbs.map((c, i) => {
+            const last = i === crumbs.length - 1;
+            return (
+              <li key={i} className="flex min-w-0 items-center gap-1.5">
+                {i > 0 && <ChevronIcon className="size-3.5 shrink-0 text-ws-muted/70" />}
+                {c.href && !last ? (
+                  <Link href={c.href} className="text-ws-muted hover:text-ws-text">{c.label}</Link>
+                ) : (
+                  <span className={`truncate ${last ? "font-medium text-ws-text" : "text-ws-muted"}`} aria-current={last ? "page" : undefined}>{c.label}</span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-/** A plain GET form, so a search or filter is a link that can be shared or bookmarked. */
-export function SearchBar({ q, status, statuses, placeholder }: { q?: string; status?: string; statuses?: readonly { id: string; label: string }[]; placeholder: string }) {
+export function PageBody({ children, wide }: { children: ReactNode; wide?: boolean }) {
+  return <div className={`mx-auto w-full px-4 py-6 sm:px-6 ${wide ? "max-w-7xl" : "max-w-6xl"}`}>{children}</div>;
+}
+
+export function Heading({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <form className="mt-6 flex flex-col gap-2 sm:flex-row" role="search">
-      <label className="sr-only" htmlFor="q">Search</label>
-      <input id="q" name="q" type="search" defaultValue={q} placeholder={placeholder} className={`${control} sm:flex-1`} />
-      {statuses && (
-        <>
-          <label className="sr-only" htmlFor="status">Status</label>
-          <select id="status" name="status" defaultValue={status ?? ""} className={`${control} sm:w-52`}>
-            <option value="">Every status</option>
-            {statuses.map((s) => (
-              <option key={s.id} value={s.id}>{s.label}</option>
-            ))}
-          </select>
-        </>
-      )}
-      <button className={buttonClass("primary")}>Search</button>
-      {(q || status) && (
-        <Link href="?" className={buttonClass("outline")}>Clear</Link>
-      )}
-    </form>
+    <div className="mb-5">
+      <h1 className="text-xl font-semibold tracking-[-0.01em] text-ws-text">{title}</h1>
+      {children && <p className="mt-1 text-sm text-ws-muted">{children}</p>}
+    </div>
   );
 }
 
-const TONES: Record<string, string> = {
-  received: "bg-parchment text-teal ring-teal/20",
-  under_review: "bg-[#dff4f5] text-teal ring-lagoon/30",
-  accepted: "bg-[#dcefdc] text-[#1d5a26] ring-[#1d5a26]/25",
-  declined: "bg-[#f6e1de] text-[#8c2318] ring-[#8c2318]/25",
-  reserved: "bg-parchment text-teal ring-teal/20",
-  pending: "bg-yellow/60 text-teal ring-teal/25",
-  paid: "bg-[#dcefdc] text-[#1d5a26] ring-[#1d5a26]/25",
-  cancelled: "bg-[#f6e1de] text-[#8c2318] ring-[#8c2318]/25",
-  checked: "bg-teal text-parchment ring-teal",
+const DOTS: Record<string, string> = {
+  received: "bg-[#a1a1aa]",
+  under_review: "bg-[#2e90fa]",
+  accepted: "bg-[#12b76a]",
+  declined: "bg-[#f04438]",
+  reserved: "bg-[#a1a1aa]",
+  pending: "bg-[#f79009]",
+  paid: "bg-[#12b76a]",
+  cancelled: "bg-[#f04438]",
+  checked: "bg-ws-accent",
 };
 
-export function Badge({ tone, children }: { tone: string; children: ReactNode }) {
+export function Status({ tone, children }: { tone: string; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap ring-1 ring-inset ${TONES[tone] ?? TONES.received}`}>
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-ws-line bg-ws-panel px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ws-text">
+      <span className={`size-1.5 rounded-full ${DOTS[tone] ?? DOTS.received}`} aria-hidden="true" />
       {children}
     </span>
   );
 }
 
-/** A table that scrolls sideways on its own on a phone, never the page. */
-export function Table({ head, children, empty }: { head: string[]; children: ReactNode; empty?: boolean }) {
+/** A table in a panel. It scrolls sideways inside the panel on a phone, never the page. */
+export function Table({ head, children, empty, emptyText = "Nothing here yet." }: { head: (string | { label: string; className?: string })[]; children: ReactNode; empty?: boolean; emptyText?: string }) {
   return (
-    <div className="mt-4 overflow-x-auto rounded-2xl border border-teal/15 bg-paper">
-      <table className="w-full min-w-[44rem] border-collapse text-left text-[0.95rem]">
-        <thead>
-          <tr className="border-b border-teal/15 bg-parchment-soft text-sm text-ink-muted">
-            {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-teal/10">{children}</tbody>
-      </table>
-      {empty && <p className="px-4 py-10 text-center text-ink-muted">Nothing matches yet.</p>}
+    <div className="overflow-hidden rounded-lg border border-ws-line bg-ws-panel shadow-[0_1px_2px_rgb(0_0_0/0.03)]">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-ws-line bg-ws-subtle/60">
+              {head.map((h) => {
+                const { label, className = "" } = typeof h === "string" ? { label: h } : h;
+                return <th key={label} scope="col" className={`h-9 px-3 text-xs font-medium whitespace-nowrap text-ws-muted first:pl-4 last:pr-4 ${className}`}>{label}</th>;
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ws-line">{children}</tbody>
+        </table>
+      </div>
+      {empty && <p className="px-4 py-12 text-center text-sm text-ws-muted">{emptyText}</p>}
     </div>
   );
 }
 
-export const cell = "px-4 py-3 align-top";
+export const cell = "h-11 px-3 py-2 align-middle first:pl-4 last:pr-4";
+export const row = "transition-colors duration-100 hover:bg-ws-subtle/70";
 
 export function Pager({ page, total, params }: { page: number; total: number; params: Record<string, string | undefined> }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -103,30 +111,50 @@ export function Pager({ page, total, params }: { page: number; total: number; pa
   const first = total ? (page - 1) * PAGE_SIZE + 1 : 0;
   const last = Math.min(total, page * PAGE_SIZE);
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[0.95rem] text-ink-muted">
-      <p>{total ? `Showing ${first} to ${last} of ${total}` : "No records"}</p>
+    <div className="mt-3 flex items-center justify-between gap-3 text-sm text-ws-muted">
+      <p className="tabular-nums">{total ? `${first}–${last} of ${total}` : "0 results"}</p>
       {pages > 1 && (
         <div className="flex gap-2">
-          {page > 1 && <Link className={buttonClass("outline")} href={href(page - 1)}>Previous</Link>}
-          {page < pages && <Link className={buttonClass("outline")} href={href(page + 1)}>Next</Link>}
+          {page > 1 && <Link className={btn("secondary")} href={href(page - 1)}>Previous</Link>}
+          {page < pages && <Link className={btn("secondary")} href={href(page + 1)}>Next</Link>}
         </div>
       )}
     </div>
   );
 }
 
-export function Detail({ rows }: { rows: [string, ReactNode][] }) {
+/** Label and value pairs, like the properties panel of a document. */
+export function Properties({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="divide-y divide-teal/10 rounded-2xl border border-teal/15 bg-paper">
+    <dl className="grid gap-y-3 text-sm">
       {rows.map(([k, v]) => (
-        <div key={k} className="grid gap-1 px-5 py-3.5 sm:grid-cols-[12rem_1fr] sm:gap-4">
-          <dt className="text-[0.95rem] text-ink-muted">{k}</dt>
-          <dd className="min-w-0 font-semibold break-words text-ink">{v}</dd>
+        <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-3">
+          <dt className="text-ws-muted">{k}</dt>
+          <dd className="min-w-0 break-words text-ws-text">{v}</dd>
         </div>
       ))}
     </dl>
   );
 }
+
+export function Panel({ title, children, className = "", action }: { title?: string; children: ReactNode; className?: string; action?: ReactNode }) {
+  return (
+    <section className={`rounded-lg border border-ws-line bg-ws-panel shadow-[0_1px_2px_rgb(0_0_0/0.03)] ${className}`}>
+      {title && (
+        <div className="flex items-center justify-between gap-3 border-b border-ws-line px-4 py-3">
+          <h2 className="text-sm font-semibold text-ws-text">{title}</h2>
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export const exportHref = (kind: string, params: Record<string, string | undefined>) => {
+  const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
+  return `/admin/export/${kind}${s ? `?${s}` : ""}`;
+};
 
 /** Reads ?q=&status=&page= from a page's search params. */
 export function readFilters(sp: Record<string, string | string[] | undefined>) {

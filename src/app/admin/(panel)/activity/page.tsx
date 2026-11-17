@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageTitle, Pager, SearchBar, Table, cell, fmtDate, readFilters } from "@/components/admin/ui";
+import { FilterBar } from "@/components/admin/filter-bar";
+import { PageBar, PageBody, Pager, Table, cell, fmtShort, readFilters, row } from "@/components/admin/ui";
 import { listActivity } from "@/lib/admin/data";
 
 export const metadata: Metadata = { title: "Activity" };
@@ -14,27 +15,29 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/a
 
   return (
     <>
-      <PageTitle title="Activity">Every sign-in and every change made in the admin, and who made it.</PageTitle>
-      <SearchBar q={f.q} placeholder="Search by person, action or reference" />
-      <Table head={["When", "Who", "What", "Record"]} empty={!rows.length}>
-        {rows.map((r, i) => {
-          const href = linkFor(r.reference);
-          return (
-            <tr key={i}>
-              <td className={`${cell} whitespace-nowrap`}>{fmtDate(r.at)}</td>
-              <td className={`${cell} break-all`}>{r.email}</td>
-              <td className={cell}>
-                {r.action}
-                {r.detail && <span className="block text-sm text-ink-muted">{r.detail}</span>}
-              </td>
-              <td className={`${cell} whitespace-nowrap`}>
-                {href ? <Link href={href} className="text-lagoon underline underline-offset-4">{r.reference}</Link> : null}
-              </td>
-            </tr>
-          );
-        })}
-      </Table>
-      <Pager page={page} total={total} params={{ q: f.q }} />
+      <PageBar crumbs={[{ label: "Activity" }]} />
+      <PageBody>
+        <FilterBar q={f.q} placeholder="Search person, action or reference" />
+        <Table head={["What", "Record", "Who", "When"]} empty={!rows.length} emptyText="No sign-ins or changes yet.">
+          {rows.map((r, i) => {
+            const href = linkFor(r.reference);
+            return (
+              <tr key={i} className={row}>
+                <td className={cell}>
+                  <span className="text-ws-text">{r.action}</span>
+                  {r.detail && <span className="block text-xs text-ws-muted">{r.detail}</span>}
+                </td>
+                <td className={`${cell} whitespace-nowrap tabular-nums`}>
+                  {href ? <Link href={href} className="text-ws-muted hover:text-ws-text hover:underline hover:underline-offset-2">{r.reference}</Link> : null}
+                </td>
+                <td className={`${cell} max-w-[16rem] truncate text-ws-muted`}>{r.email}</td>
+                <td className={`${cell} whitespace-nowrap text-ws-muted tabular-nums`}>{fmtShort(r.at)}</td>
+              </tr>
+            );
+          })}
+        </Table>
+        <Pager page={page} total={total} params={{ q: f.q }} />
+      </PageBody>
     </>
   );
 }
