@@ -10,7 +10,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: CONFERENCE.name, template: `%s | ${CONFERENCE.shortName}` },
   description:
-    "A research conference for researchers, scientists, students, doctors, engineers, religious leaders, politicians and everyone else with work to share. Submit your research for 2027.",
+    `${CONFERENCE.theme}. A research conference for researchers, scientists, students, doctors, engineers, religious leaders, politicians and everyone else with work to share. Submit your research for 2027.`,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

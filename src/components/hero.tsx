@@ -29,6 +29,13 @@ export function Hero() {
             <span className="sr-only">Mikaelson Institute </span>Research Conference 2027
           </h1>
 
+          <p className="rise mx-auto mt-5 max-w-xl font-display text-[1.5rem] leading-tight font-semibold text-balance text-yellow sm:text-[1.875rem]" style={i(2)}>
+            {/* Breaks after the colon: "At the Frontier:" over "Knowledge Production from Africa". */}
+            {CONFERENCE.theme.split(/(?<=:)\s+/).map((part, n) => (
+              <span key={n} className="block">{part}</span>
+            ))}
+          </p>
+
           <p className="rise mt-6 text-lg font-semibold text-turquoise" style={i(2)}>
             The call for research is open
           </p>

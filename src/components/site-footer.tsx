@@ -44,7 +44,7 @@ export function SiteFooter() {
         </nav>
 
         <p className="mt-8 text-sm text-parchment/60">
-          {CONFERENCE.name}. Part of the Mikaelson Community Development and Tech Initiative.
+          {CONFERENCE.name}, on the theme &ldquo;{CONFERENCE.theme}&rdquo;. Part of the Mikaelson Community Development and Tech Initiative.
         </p>
       </div>
     </footer>

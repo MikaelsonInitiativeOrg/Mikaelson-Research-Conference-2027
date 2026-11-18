@@ -23,7 +23,10 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
   return (
     <>
       <PageIntro title="Submit research">
-        <p>Send an abstract and tell us who you are submitting as. It takes a few minutes and costs nothing.</p>
+        <p>
+          This year&rsquo;s theme is <strong className="font-semibold text-parchment">{CONFERENCE.theme}</strong>. Send an abstract and tell
+          us who you are submitting as. It takes a few minutes and costs nothing.
+        </p>
       </PageIntro>
 
       <section className="bg-parchment py-12 md:py-20">

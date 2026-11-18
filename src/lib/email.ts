@@ -45,9 +45,9 @@ ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspa
     .join("")}</table>` : ""}
 ${body.map((p) => `<p style="margin:0 0 16px">${esc(p)}</p>`).join("")}
 </td></tr>
-<tr><td style="padding:0 28px 28px;font-size:13px;color:#3f5357">${esc(CONFERENCE.name)}. Reply to this email to reach the Institute.</td></tr>
+<tr><td style="padding:0 28px 28px;font-size:13px;color:#3f5357">${esc(CONFERENCE.name)}, on the theme &ldquo;${esc(CONFERENCE.theme)}&rdquo;. Reply to this email to reach the Institute.</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [heading, "", intro, "", ...(action ? [`${action.label}: ${action.href}`, ""] : []), ...rows.map(([k, v]) => `${k}: ${v}`), "", ...body, "", CONFERENCE.name].join("\n");
+  const text = [heading, "", intro, "", ...(action ? [`${action.label}: ${action.href}`, ""] : []), ...rows.map(([k, v]) => `${k}: ${v}`), "", ...body, "", `${CONFERENCE.name}, on the theme "${CONFERENCE.theme}"`].join("\n");
   return { html, text };
 }
 

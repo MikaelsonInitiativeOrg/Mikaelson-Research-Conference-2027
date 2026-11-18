@@ -5,6 +5,7 @@
 export const CONFERENCE = {
   name: "Mikaelson Institute Research Conference 2027",
   shortName: "Research Conference 2027",
+  theme: "At the Frontier: Knowledge Production from Africa",
   host: "Mikaelson Institute for African Studies",
   email: "institute@mikaelsoninitiative.org",
   instituteUrl: "https://institute.mikaelsoninitiative.org/",
