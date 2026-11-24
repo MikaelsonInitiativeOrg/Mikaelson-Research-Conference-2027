@@ -246,12 +246,33 @@ export const VOLUNTEER_ROLES = [
 export type TeamMember = { name: string; role: string; photo?: string };
 
 export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = [
-  { group: "Conference leadership", members: [{ name: "Michael Olukayode", role: "Conference Director", photo: "/team/michael-olukayode.jpg" }] },
-  { group: "Programme committee", about: "They read the abstracts and shape the programme.", members: [] },
+  {
+    group: "Conference leadership",
+    members: [
+      { name: "Michael Olukayode", role: "Conference Director", photo: "/team/michael-olukayode.jpg" },
+      { name: "Juwon Mayowa", role: "Assistant Conference Director", photo: "/team/juwon-mayowa.jpg" },
+      { name: "Omojuola Timothy", role: "Programme Chair", photo: "/team/timothy-omojuola.jpg" },
+    ],
+  },
+  {
+    group: "Programme committee",
+    about: "They read the abstracts and shape the programme.",
+    members: [{ name: "Christianah Sunday", role: "Ethics and Code of Conduct Lead", photo: "/team/christianah-sunday.jpg" }],
+  },
   {
     group: "Operations and logistics",
     about: "Venue, registration and everything on the day.",
-    members: [{ name: "Nicholas Awoyemi", role: "Operations Lead", photo: "/team/nicholas-awoyemi.jpg" }],
+    members: [
+      { name: "Nicholas Awoyemi", role: "Operations Lead", photo: "/team/nicholas-awoyemi.jpg" },
+      { name: "Yusuff Fareedah", role: "Volunteer Coordinator", photo: "/team/fareedah-yusuff.jpg" },
+    ],
   },
-  { group: "Communications", about: "The website, social media and press.", members: [] },
+  {
+    group: "Communications",
+    about: "The website, social media and press.",
+    members: [
+      { name: "Olorunfemi Temiloluwa", role: "Marketing and Communications Lead", photo: "/team/temiloluwa-olorunfemi.jpg" },
+      { name: "Olatunbosun Balogun", role: "Marketing and Communications Support", photo: "/team/olatunbosun-balogun.jpg" },
+    ],
+  },
 ];
