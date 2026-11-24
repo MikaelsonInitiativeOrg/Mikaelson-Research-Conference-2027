@@ -259,7 +259,9 @@ export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = 
   {
     group: "Programme committee",
     about: "They read the abstracts and shape the programme.",
-    members: [],
+    members: [
+      { name: "Boluwatife Adeleke", role: "Founder & Executive Director, ThriveRise Foundation", photo: "/team/boluwatife-adeleke.jpg" },
+    ],
   },
   {
     group: "Operations and logistics",
