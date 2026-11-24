@@ -8,27 +8,8 @@ import { requireAdmin } from "@/lib/admin/auth";
 
 export const PAGE_SIZE = 50;
 
-export const SUBMISSION_STATUSES = [
-  { id: "received", label: "Received" },
-  { id: "under_review", label: "Under review" },
-  { id: "accepted", label: "Accepted" },
-  { id: "declined", label: "Declined" },
-] as const;
-export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number]["id"];
-
-export const VOLUNTEER_STATUSES = SUBMISSION_STATUSES;
-
-export const TICKET_STATUSES = [
-  { id: "reserved", label: "Reserved" },
-  { id: "pending", label: "Awaiting payment" },
-  { id: "paid", label: "Paid" },
-  { id: "cancelled", label: "Cancelled" },
-] as const;
-/** Ticket list filters: the statuses plus "checked in". */
-export const TICKET_FILTERS = [...TICKET_STATUSES, { id: "checked-in", label: "Checked in" }] as const;
-
-export const statusLabel = (list: readonly { id: string; label: string }[], id: string) =>
-  list.find((s) => s.id === id)?.label ?? id;
+export { SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES, statusLabel, type SubmissionStatus } from "@/lib/admin/statuses";
+import { SUBMISSION_STATUSES, TICKET_FILTERS, VOLUNTEER_STATUSES } from "@/lib/admin/statuses";
 
 export type Submission = {
   reference: string; name: string; email: string; capacity: string; organisation: string; track: string;
@@ -76,13 +57,6 @@ export async function listSubmissions(f: Filters) {
   return { rows, total: rows[0]?.total ?? 0, page };
 }
 
-export async function getSubmission(reference: string) {
-  await requireAdmin();
-  const sql = await db();
-  const [row] = await sql<Submission[]>`select * from submissions where reference = ${reference}`;
-  return row ?? null;
-}
-
 const toTicket = (row: Ticket & { amount: unknown }) => ({ ...row, amount: row.amount === null ? null : Number(row.amount) });
 
 export async function listTickets(f: Filters) {
@@ -101,13 +75,6 @@ export async function listTickets(f: Filters) {
   return { rows: rows.map(toTicket), total: rows[0]?.total ?? 0, page };
 }
 
-export async function getTicket(reference: string) {
-  await requireAdmin();
-  const sql = await db();
-  const [row] = await sql<Ticket[]>`select * from tickets where reference = ${reference}`;
-  return row ? toTicket(row) : null;
-}
-
 export async function listInterest(f: Filters) {
   await requireAdmin();
   const sql = await db();
@@ -121,61 +88,9 @@ export async function listInterest(f: Filters) {
   return { rows, total: rows[0]?.total ?? 0, page };
 }
 
-export async function overview() {
-  await requireAdmin();
-  const sql = await db();
-  const [papers, tickets, interest, log, latestPapers, latestTickets] = await Promise.all([
-    sql<{ status: string; count: number }[]>`select status, count(*)::int as count from submissions group by status`,
-    sql<{ orders: number; people: number; paid: number; checked_in: number }[]>`
-      select count(*)::int as orders,
-             coalesce(sum(quantity), 0)::int as people,
-             count(*) filter (where status = 'paid')::int as paid,
-             coalesce(sum(quantity) filter (where checked_in_at is not null), 0)::int as checked_in
-      from tickets where status <> 'cancelled'`,
-    sql<{ count: number }[]>`select count(*)::int as count from interest`,
-    sql<LogEntry[]>`
-      select at, email, action, reference, detail from admin_log order by at desc limit 12`,
-    sql<Submission[]>`select * from submissions order by created_at desc limit 5`,
-    sql<Ticket[]>`select * from tickets order by created_at desc limit 5`,
-  ]);
-  const byStatus = Object.fromEntries(papers.map((p) => [p.status, p.count])) as Record<string, number>;
-  return {
-    papers: { total: papers.reduce((n, p) => n + p.count, 0), byStatus },
-    tickets: tickets[0],
-    interest: interest[0].count,
-    log,
-    latestPapers,
-    latestTickets: latestTickets.map(toTicket),
-  };
-}
-
 export type LogEntry = { at: Date; email: string; action: string; reference: string; detail: string };
 
-export async function listActivity(f: Filters) {
-  await requireAdmin();
-  const sql = await db();
-  const { limit, offset, page } = bounds(f);
-  const q = f.q?.trim();
-  const rows = await sql<(LogEntry & { total: number })[]>`
-    select at, email, action, reference, detail, count(*) over ()::int as total from admin_log
-    where true ${q ? sql`and (email ilike ${like(q)} or action ilike ${like(q)} or reference ilike ${like(q)})` : sql``}
-    order by at desc
-    limit ${limit} offset ${offset}`;
-  return { rows, total: rows[0]?.total ?? 0, page };
-}
-
 /** The small numbers beside each section in the sidebar. */
-export async function navCounts() {
-  await requireAdmin();
-  const sql = await db();
-  const [row] = await sql<{ papers: number; tickets: number; interest: number; volunteers: number }[]>`
-    select (select count(*) from submissions)::int as papers,
-           (select count(*) from volunteers)::int as volunteers,
-           (select count(*) from tickets where status <> 'cancelled')::int as tickets,
-           (select count(*) from interest)::int as interest`;
-  return row;
-}
-
 export async function listVolunteers(f: Filters) {
   await requireAdmin();
   const sql = await db();
@@ -192,9 +107,42 @@ export async function listVolunteers(f: Filters) {
   return { rows, total: rows[0]?.total ?? 0, page };
 }
 
-export async function getVolunteer(reference: string) {
+// ── The workspace ──
+// The admin loads everything it shows in one request, so moving between records, searching and
+// filtering happen in the browser with no further waiting. Conference numbers are small enough
+// for this; WORKSPACE_LIMIT keeps a very busy list from growing without bound.
+
+export const WORKSPACE_LIMIT = 2000;
+
+/** A row as the browser receives it: dates arrive as ISO strings. */
+export type Plain<T> = { [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K] };
+const plain = <T,>(rows: T[]) => JSON.parse(JSON.stringify(rows)) as Plain<T>[];
+
+export async function loadWorkspace() {
   await requireAdmin();
   const sql = await db();
-  const [row] = await sql<Volunteer[]>`select * from volunteers where reference = ${reference}`;
-  return row ?? null;
+  const [papers, tickets, volunteers, interest, activity] = await Promise.all([
+    sql<Submission[]>`select * from submissions order by created_at desc limit ${WORKSPACE_LIMIT}`,
+    sql<Ticket[]>`select * from tickets order by created_at desc limit ${WORKSPACE_LIMIT}`,
+    sql<Volunteer[]>`select * from volunteers order by created_at desc limit ${WORKSPACE_LIMIT}`,
+    sql<Interest[]>`select * from interest order by created_at desc limit ${WORKSPACE_LIMIT}`,
+    sql<LogEntry[]>`select at, email, action, reference, detail from admin_log order by at desc limit 200`,
+  ]);
+  return {
+    papers: plain(papers),
+    tickets: plain(tickets.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount) }))),
+    volunteers: plain(volunteers),
+    interest: plain(interest),
+    activity: plain(activity),
+  };
+}
+
+export type Workspace = Awaited<ReturnType<typeof loadWorkspace>>;
+
+/** Just the tickets, for the door screen. */
+export async function loadDoor() {
+  await requireAdmin();
+  const sql = await db();
+  const rows = await sql<Ticket[]>`select * from tickets order by name limit ${WORKSPACE_LIMIT}`;
+  return plain(rows.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount) })));
 }

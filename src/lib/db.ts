@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import postgres from "postgres";
 
 /**
@@ -14,6 +15,9 @@ let ready: Promise<unknown> | null = null;
 export const hasDatabase = () => Boolean(url);
 
 const SCHEMA = `
+  -- Which version of this script the database already has, so it only runs when it changes.
+  create table if not exists app_meta (key text primary key, value text not null);
+
   create table if not exists submissions (
     reference    text primary key,
     name         text not null,
@@ -111,12 +115,25 @@ const SCHEMA = `
   );
 `;
 
+const SCHEMA_VERSION = createHash("sha256").update(SCHEMA).digest("hex").slice(0, 16);
+
+/**
+ * Brings the tables up to date, once per server instance. A single quick read finds out whether the
+ * database already has this version of the script; only when it does not does the script run.
+ */
+async function prepare(sql: postgres.Sql) {
+  const current = await sql<{ value: string }[]>`select value from app_meta where key = 'schema'`.catch(() => []);
+  if (current[0]?.value === SCHEMA_VERSION) return;
+  await sql.unsafe(SCHEMA);
+  await sql`insert into app_meta (key, value) values ('schema', ${SCHEMA_VERSION}) on conflict (key) do update set value = excluded.value`;
+}
+
 /** The connection, with the tables in place. Throws if DATABASE_URL is not set. */
 export async function db() {
   if (!url) throw new Error("DATABASE_URL is not set");
   client ??= postgres(url, { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {} });
   const sql = client;
-  ready ??= sql.unsafe(SCHEMA).catch((error) => {
+  ready ??= prepare(sql).catch((error) => {
     ready = null; // try again on the next request
     throw error;
   });
