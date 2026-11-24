@@ -246,8 +246,12 @@ export const VOLUNTEER_ROLES = [
 export type TeamMember = { name: string; role: string; photo?: string };
 
 export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = [
-  { group: "Conference leadership", members: [] },
+  { group: "Conference leadership", members: [{ name: "Michael Olukayode", role: "Conference Director", photo: "/team/michael-olukayode.jpg" }] },
   { group: "Programme committee", about: "They read the abstracts and shape the programme.", members: [] },
-  { group: "Operations and logistics", about: "Venue, registration and everything on the day.", members: [] },
+  {
+    group: "Operations and logistics",
+    about: "Venue, registration and everything on the day.",
+    members: [{ name: "Nicholas Awoyemi", role: "Operations Lead", photo: "/team/nicholas-awoyemi.jpg" }],
+  },
   { group: "Communications", about: "The website, social media and press.", members: [] },
 ];
