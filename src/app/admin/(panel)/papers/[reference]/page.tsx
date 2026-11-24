@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DecisionForm } from "@/components/admin/decision-form";
+import { FullPaper } from "@/components/admin/full-paper";
 import { MailIcon } from "@/components/admin/icons";
 import { btn } from "@/components/admin/styles";
 import { PageBar, Panel, Properties, Status, fmtDate } from "@/components/admin/ui";
 import { SUBMISSION_STATUSES, getSubmission, statusLabel } from "@/lib/admin/data";
 import { CAPACITIES, FORMATS, TRACKS } from "@/lib/content";
+import { blobEnabled, fileSize } from "@/lib/papers";
 import { countWords } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Paper" };
@@ -47,6 +49,12 @@ export default async function PaperPage({ params }: PageProps<"/admin/papers/[re
 
         <aside className="grid content-start gap-4 lg:sticky lg:top-20 lg:self-start">
           <DecisionForm reference={p.reference} status={p.status} statuses={SUBMISSION_STATUSES} />
+          <FullPaper
+            reference={p.reference}
+            accepted={p.status === "accepted"}
+            uploadsOn={blobEnabled()}
+            paper={p.paper_pathname && p.paper_filename && p.paper_uploaded_at ? { filename: p.paper_filename, size: fileSize(p.paper_size ?? 0), uploaded: fmtDate(p.paper_uploaded_at) } : null}
+          />
           <Panel title="Details">
             <div className="p-4">
               <Properties

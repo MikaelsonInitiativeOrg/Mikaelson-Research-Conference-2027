@@ -1,5 +1,6 @@
 import { getAdmin, logAdmin } from "@/lib/admin/auth";
-import { SUBMISSION_STATUSES, TICKET_STATUSES, listInterest, listSubmissions, listTickets, statusLabel } from "@/lib/admin/data";
+import { SUBMISSION_STATUSES, TICKET_STATUSES, VOLUNTEER_STATUSES, listInterest, listSubmissions, listTickets, listVolunteers, statusLabel } from "@/lib/admin/data";
+import { roleName } from "@/lib/volunteers";
 import { CAPACITIES, FORMATS, TICKETS, TRACKS } from "@/lib/content";
 
 /**
@@ -36,10 +37,10 @@ export async function GET(request: Request, { params }: RouteContext<"/admin/exp
   if (kind === "papers") {
     const { rows } = await listSubmissions(filters);
     body = csv(
-      ["Reference", "Submitted", "Status", "Name", "Email", "Submitting as", "Organisation", "Track", "Way to present", "Title", "Abstract", "Decided", "Decided by"],
+      ["Reference", "Submitted", "Status", "Name", "Email", "Submitting as", "Organisation", "Track", "Way to present", "Title", "Abstract", "Decided", "Decided by", "Full paper", "Full paper uploaded"],
       rows.map((p) => [
         p.reference, iso(p.created_at), statusLabel(SUBMISSION_STATUSES, p.status), p.name, p.email, label(CAPACITIES, p.capacity),
-        p.organisation, label(TRACKS, p.track), label(FORMATS, p.format), p.title, p.abstract, iso(p.decided_at), p.decided_by ?? "",
+        p.organisation, label(TRACKS, p.track), label(FORMATS, p.format), p.title, p.abstract, iso(p.decided_at), p.decided_by ?? "", p.paper_filename ?? "", iso(p.paper_uploaded_at),
       ]),
     );
   } else if (kind === "tickets") {
@@ -49,6 +50,15 @@ export async function GET(request: Request, { params }: RouteContext<"/admin/exp
       rows.map((t) => [
         t.reference, iso(t.created_at), statusLabel(TICKET_STATUSES, t.status), t.name, t.email, t.capacity ? label(CAPACITIES, t.capacity) : "",
         label(TICKETS, t.ticket), t.quantity, t.amount ?? "", t.currency, iso(t.paid_at), iso(t.checked_in_at), iso(t.cancelled_at),
+      ]),
+    );
+  } else if (kind === "volunteers") {
+    const { rows } = await listVolunteers(filters);
+    body = csv(
+      ["Reference", "Applied", "Status", "Name", "Email", "Phone", "City", "Area", "Availability", "Hours a week", "Volunteered before", "LinkedIn", "Experience", "Why they want to help", "CV"],
+      rows.map((v) => [
+        v.reference, iso(v.created_at), statusLabel(VOLUNTEER_STATUSES, v.status), v.name, v.email, v.phone, v.location, roleName(v.role, v.custom_role),
+        v.availability, v.hours_per_week, v.volunteered_before ? "Yes" : "No", v.linkedin, v.experience, v.motivation, v.cv_filename ?? "",
       ]),
     );
   } else if (kind === "interest") {

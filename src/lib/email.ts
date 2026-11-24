@@ -199,7 +199,7 @@ export function ticketPaidEmails(t: TicketOrder): Email[] {
 type Decided = { reference: string; name: string; email: string; title: string; track: string; format: string };
 
 /** Sent to the author when an abstract is accepted or declined in the admin area. */
-export function decisionEmail(s: Decided, decision: "accepted" | "declined"): Email {
+export function decisionEmail(s: Decided, decision: "accepted" | "declined", uploadUrl?: string): Email {
   const rows: [string, string][] = [
     ["Reference", s.reference],
     ["Title", s.title],
@@ -213,7 +213,11 @@ export function decisionEmail(s: Decided, decision: "accepted" | "declined"): Em
       heading: "Your abstract is accepted",
       intro: `Congratulations, ${s.name}. Your abstract has been accepted for the ${CONFERENCE.shortName}.`,
       rows,
-      body: ["We will write to you with your session and what to prepare. Keep your reference and quote it if you write to us."],
+      ...(uploadUrl ? { action: { label: "Upload your full paper", href: uploadUrl } } : {}),
+      body: [
+        ...(uploadUrl ? [`When your full paper is ready, upload it as a PDF with the button above. The link is personal to this paper, so keep it to yourself. You can upload again later to replace the file.`] : []),
+        "We will write to you with your session and what to prepare. Keep your reference and quote it if you write to us.",
+      ],
     };
   }
   return {
@@ -237,4 +241,81 @@ export function signInEmail(to: string, href: string): Email {
     action: { label: "Sign in", href },
     body: ["If you did not ask to sign in, ignore this email. Nobody can sign in without the link."],
   };
+}
+
+/** Sent again from the admin when an author needs a fresh upload link. */
+export function uploadLinkEmail(s: Decided, uploadUrl: string): Email {
+  return {
+    to: s.email,
+    subject: `Upload your full paper: ${s.reference}`,
+    heading: "Upload your full paper",
+    intro: `${s.name}, here is a new link to upload the full paper for your accepted abstract. Any earlier link no longer works.`,
+    rows: [["Reference", s.reference], ["Title", s.title]],
+    action: { label: "Upload your full paper", href: uploadUrl },
+    body: ["Upload it as a PDF. You can upload again later to replace the file."],
+  };
+}
+
+// ── Full papers ──
+
+type Uploaded = { reference: string; name: string; email: string; title: string; filename: string; size: string; replaced: boolean };
+
+export function paperUploadedEmails(p: Uploaded): Email[] {
+  const rows: [string, string][] = [["Reference", p.reference], ["Title", p.title], ["File", p.filename], ["Size", p.size]];
+  return [
+    {
+      to: p.email,
+      subject: `Full paper received: ${p.reference}`,
+      heading: "Your full paper is in",
+      intro: `Thank you, ${p.name}. We have received ${p.replaced ? "the new version of " : ""}your full paper for the ${CONFERENCE.shortName}.`,
+      rows,
+      body: ["To replace it, use the same upload link again."],
+    },
+    {
+      to: notifyAddress(),
+      replyTo: p.email,
+      subject: `Full paper ${p.replaced ? "replaced" : "uploaded"} ${p.reference}: ${p.title}`,
+      heading: p.replaced ? "Full paper replaced" : "Full paper uploaded",
+      intro: `${p.name} (${p.email}) ${p.replaced ? "uploaded a new version of" : "uploaded"} their full paper. Download it from the admin.`,
+      rows,
+    },
+  ];
+}
+
+// ── Volunteers ──
+
+type Volunteer = {
+  reference: string; name: string; email: string; phone: string; location: string; roleLabel: string;
+  availability: string; hoursPerWeek: number; volunteeredBefore: boolean; experience: string; linkedin: string; motivation: string; cv: string;
+};
+
+export function volunteerEmails(v: Volunteer): Email[] {
+  const rows: [string, string][] = [["Reference", v.reference], ["Area", v.roleLabel], ["Availability", v.availability], ["Hours a week", String(v.hoursPerWeek)]];
+  return [
+    {
+      to: v.email,
+      subject: `Volunteer application received: ${v.reference}`,
+      heading: "Thank you for offering to help",
+      intro: `Thank you, ${v.name}. We have received your application to volunteer at the ${CONFERENCE.shortName}. We will email you once it has been reviewed.`,
+      rows,
+      body: ["Volunteering is unpaid. Keep your reference and quote it if you write to us."],
+    },
+    {
+      to: notifyAddress(),
+      replyTo: v.email,
+      subject: `New volunteer ${v.reference}: ${v.name} (${v.roleLabel})`,
+      heading: "New volunteer application",
+      intro: `${v.name} (${v.email}) applied to volunteer.`,
+      rows: [
+        ...rows,
+        ["Phone", v.phone],
+        ["City", v.location],
+        ["Volunteered before", v.volunteeredBefore ? "Yes" : "No"],
+        ["LinkedIn", v.linkedin || "Not given"],
+        ["CV", v.cv],
+        ["Experience", v.experience],
+        ["Why they want to help", v.motivation],
+      ],
+    },
+  ];
 }

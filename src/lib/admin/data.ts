@@ -16,6 +16,8 @@ export const SUBMISSION_STATUSES = [
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number]["id"];
 
+export const VOLUNTEER_STATUSES = SUBMISSION_STATUSES;
+
 export const TICKET_STATUSES = [
   { id: "reserved", label: "Reserved" },
   { id: "pending", label: "Awaiting payment" },
@@ -32,6 +34,14 @@ export type Submission = {
   reference: string; name: string; email: string; capacity: string; organisation: string; track: string;
   format: string; title: string; abstract: string; status: string; created_at: Date;
   decided_at: Date | null; decided_by: string | null;
+  paper_pathname: string | null; paper_filename: string | null; paper_size: number | null; paper_uploaded_at: Date | null;
+};
+
+export type Volunteer = {
+  reference: string; name: string; email: string; phone: string; location: string; role: string; custom_role: string;
+  availability: string; hours_per_week: number; volunteered_before: boolean; experience: string; linkedin: string; motivation: string;
+  cv_pathname: string | null; cv_filename: string | null; cv_size: number | null;
+  status: string; decided_at: Date | null; decided_by: string | null; created_at: Date;
 };
 
 export type Ticket = {
@@ -158,9 +168,33 @@ export async function listActivity(f: Filters) {
 export async function navCounts() {
   await requireAdmin();
   const sql = await db();
-  const [row] = await sql<{ papers: number; tickets: number; interest: number }[]>`
+  const [row] = await sql<{ papers: number; tickets: number; interest: number; volunteers: number }[]>`
     select (select count(*) from submissions)::int as papers,
+           (select count(*) from volunteers)::int as volunteers,
            (select count(*) from tickets where status <> 'cancelled')::int as tickets,
            (select count(*) from interest)::int as interest`;
   return row;
+}
+
+export async function listVolunteers(f: Filters) {
+  await requireAdmin();
+  const sql = await db();
+  const { limit, offset, page } = bounds(f);
+  const q = f.q?.trim();
+  const status = VOLUNTEER_STATUSES.some((s) => s.id === f.status) ? f.status : undefined;
+  const rows = await sql<(Volunteer & { total: number })[]>`
+    select *, count(*) over ()::int as total from volunteers
+    where true
+    ${q ? sql`and (reference ilike ${like(q)} or name ilike ${like(q)} or email ilike ${like(q)} or location ilike ${like(q)})` : sql``}
+    ${status ? sql`and status = ${status}` : sql``}
+    order by created_at desc
+    limit ${limit} offset ${offset}`;
+  return { rows, total: rows[0]?.total ?? 0, page };
+}
+
+export async function getVolunteer(reference: string) {
+  await requireAdmin();
+  const sql = await db();
+  const [row] = await sql<Volunteer[]>`select * from volunteers where reference = ${reference}`;
+  return row ?? null;
 }

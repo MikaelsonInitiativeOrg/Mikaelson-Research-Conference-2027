@@ -224,3 +224,30 @@ export function countWord(n: number, capital = false) {
   const word = NUMBER_WORDS[n] ?? String(n);
   return capital ? word[0].toUpperCase() + word.slice(1) : word;
 }
+
+// ── Volunteers ──
+// The areas someone can volunteer in on /volunteer. The form, the API and the admin all read this list.
+
+export const VOLUNTEER_ROLES = [
+  { id: "welcome", label: "Registration & welcome desk", body: "Greet arrivals, check tickets in and help people find their way." },
+  { id: "sessions", label: "Session & speaker support", body: "Keep sessions on time, look after speakers and carry the microphone for questions." },
+  { id: "programme", label: "Programme & review support", body: "Help coordinate abstracts, reviewers and the schedule in the months before." },
+  { id: "media", label: "Media & social", body: "Photograph, film and post about the conference, before it and on the day." },
+  { id: "tech", label: "Tech & AV", body: "Run projectors, sound and any livestream, and keep the rooms working." },
+  { id: "logistics", label: "Logistics & hospitality", body: "Set up rooms, manage supplies and look after guests." },
+  { id: "other", label: "Other", body: "Something else you would like to help with." },
+] as const;
+
+// ── Team ──
+// The people organising the conference, by group, shown as a photo grid on /team. A group with
+// no one in it yet shows as "being confirmed". Add a person only once they have agreed to be listed.
+// photo: a square image in public/team, e.g. "/team/ada-obi.jpg". Without one, their initials show.
+
+export type TeamMember = { name: string; role: string; photo?: string };
+
+export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = [
+  { group: "Conference leadership", members: [] },
+  { group: "Programme committee", about: "They read the abstracts and shape the programme.", members: [] },
+  { group: "Operations and logistics", about: "Venue, registration and everything on the day.", members: [] },
+  { group: "Communications", about: "The website, social media and press.", members: [] },
+];

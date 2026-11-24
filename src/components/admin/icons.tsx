@@ -24,6 +24,9 @@ export const MailIcon = (p: SVGProps<SVGSVGElement>) => (
 export const ActivityIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M3 12h4l3 8 4-16 3 8h4" /></Icon>
 );
+export const HandIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><circle cx="9" cy="7" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6.5 6.5 0 0 1 3.5 6" /></Icon>
+);
 export const SearchIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Icon>
 );

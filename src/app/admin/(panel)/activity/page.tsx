@@ -7,7 +7,9 @@ import { listActivity } from "@/lib/admin/data";
 export const metadata: Metadata = { title: "Activity" };
 
 const linkFor = (reference: string) =>
-  reference.startsWith("MIRC27-T-") ? `/admin/tickets/${reference}` : reference ? `/admin/papers/${reference}` : null;
+  reference.startsWith("MIRC27-T-") ? `/admin/tickets/${reference}`
+    : reference.startsWith("MIRC27-V-") ? `/admin/volunteers/${reference}`
+    : reference ? `/admin/papers/${reference}` : null;
 
 export default async function ActivityPage({ searchParams }: PageProps<"/admin/activity">) {
   const f = readFilters(await searchParams);

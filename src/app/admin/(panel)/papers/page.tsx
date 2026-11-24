@@ -35,7 +35,10 @@ export default async function PapersPage({ searchParams }: PageProps<"/admin/pap
             <tr key={p.reference} className={row}>
               <td className={`${cell} max-w-[26rem]`}>
                 <Link href={`/admin/papers/${p.reference}`} className="block truncate font-medium text-ws-text hover:underline hover:underline-offset-2">{p.title}</Link>
-                <span className="block text-xs text-ws-muted">{p.reference}</span>
+                <span className="flex items-center gap-2 text-xs text-ws-muted">
+                  {p.reference}
+                  {p.paper_pathname && <span className="rounded border border-ws-line px-1 text-[10px] font-medium text-ws-text">PDF</span>}
+                </span>
               </td>
               <td className={`${cell} max-w-[14rem]`}>
                 <span className="block truncate text-ws-text">{p.name}</span>

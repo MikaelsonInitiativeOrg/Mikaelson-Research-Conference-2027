@@ -4,15 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType, type SVGProps } from "react";
 import { signOut } from "@/app/admin/actions";
-import { ActivityIcon, CloseIcon, HomeIcon, LogOutIcon, MailIcon, MenuIcon, PaperIcon, TicketIcon } from "@/components/admin/icons";
+import { ActivityIcon, CloseIcon, HandIcon, HomeIcon, LogOutIcon, MailIcon, MenuIcon, PaperIcon, TicketIcon } from "@/components/admin/icons";
 
-type Counts = { papers: number; tickets: number; interest: number };
+type Counts = { papers: number; tickets: number; interest: number; volunteers: number };
 type Item = { href: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>>; count?: keyof Counts };
 
 const ITEMS: Item[] = [
   { href: "/admin", label: "Overview", icon: HomeIcon },
   { href: "/admin/papers", label: "Papers", icon: PaperIcon, count: "papers" },
   { href: "/admin/tickets", label: "Tickets", icon: TicketIcon, count: "tickets" },
+  { href: "/admin/volunteers", label: "Volunteers", icon: HandIcon, count: "volunteers" },
   { href: "/admin/interest", label: "Interest list", icon: MailIcon, count: "interest" },
   { href: "/admin/activity", label: "Activity", icon: ActivityIcon },
 ];

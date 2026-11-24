@@ -52,8 +52,39 @@ const SCHEMA = `
   -- Added for the admin area. "add column if not exists" brings older tables up to date.
   alter table submissions add column if not exists decided_at timestamptz;
   alter table submissions add column if not exists decided_by text;
+  -- The full paper, uploaded as a PDF after acceptance. The upload link's key is stored only as a hash.
+  alter table submissions add column if not exists paper_key_hash text;
+  alter table submissions add column if not exists paper_pathname text;
+  alter table submissions add column if not exists paper_filename text;
+  alter table submissions add column if not exists paper_size integer;
+  alter table submissions add column if not exists paper_uploaded_at timestamptz;
   alter table tickets add column if not exists checked_in_at timestamptz;
   alter table tickets add column if not exists cancelled_at timestamptz;
+
+  -- Volunteer applications from /volunteer. The CV, if one was sent, is in the private Blob store.
+  create table if not exists volunteers (
+    reference          text primary key,
+    name               text not null,
+    email              text not null,
+    phone              text not null,
+    location           text not null,
+    role               text not null,
+    custom_role        text not null default '',
+    availability       text not null,
+    hours_per_week     integer not null,
+    volunteered_before boolean not null,
+    experience         text not null,
+    linkedin           text not null default '',
+    motivation         text not null,
+    cv_pathname        text,
+    cv_filename        text,
+    cv_size            integer,
+    status             text not null default 'received',
+    decided_at         timestamptz,
+    decided_by         text,
+    created_at         timestamptz not null default now()
+  );
+  create index if not exists volunteers_email on volunteers (lower(email));
 
   -- One-time sign-in links and signed-in sessions. Only hashes are stored, never the token itself.
   create table if not exists admin_tokens (

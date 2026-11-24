@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { CONFERENCE } from "@/lib/content";
 import { db, hasDatabase } from "@/lib/db";
 import { sendAll, signInEmail } from "@/lib/email";
+import { origin } from "@/lib/origin";
 import { isEmail } from "@/lib/store";
 
 /**
@@ -33,14 +34,6 @@ const isAdminEmail = (email: string) => adminEmails().includes(email.toLowerCase
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const token = () => randomBytes(32).toString("base64url");
 
-/** The address sign-in links point to. Production always uses the real domain. */
-async function origin() {
-  if (process.env.VERCEL_ENV === "production") return CONFERENCE.siteUrl;
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 /**
  * Emails a sign-in link if the address is allowed. Says nothing either way, so the form does not

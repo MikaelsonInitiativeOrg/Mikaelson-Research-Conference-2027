@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/programme", label: "Programme" },
   { href: "/tracks", label: "Tracks" },
   { href: "/speakers", label: "Speakers" },
+  { href: "/team", label: "Team" },
   { href: "/sponsors", label: "Sponsors" },
   { href: "/tickets", label: "Tickets" },
 ];
@@ -53,7 +54,7 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-6">
+        <nav aria-label="Main" className="hidden items-center gap-5 whitespace-nowrap xl:flex 2xl:gap-6">
           {LINKS.map((link) => (
             <Link
               key={link.href}
@@ -78,7 +79,7 @@ export function SiteHeader() {
             aria-expanded={open}
             aria-controls="mobile-menu"
             onClick={() => setOpen((value) => !value)}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-teal/20 text-teal transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] lg:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-full border border-teal/20 text-teal transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] xl:hidden"
           >
             <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
@@ -93,7 +94,7 @@ export function SiteHeader() {
           id="mobile-menu"
           data-open={open || undefined}
           inert={!open}
-          className="menu-pop absolute top-full right-0 mt-2 w-64 rounded-3xl border border-teal/10 bg-parchment-soft p-3 shadow-[0_18px_40px_-18px_rgb(0_62_69/0.45)] lg:hidden"
+          className="menu-pop absolute top-full right-0 mt-2 w-64 rounded-3xl border border-teal/10 bg-parchment-soft p-3 shadow-[0_18px_40px_-18px_rgb(0_62_69/0.45)] xl:hidden"
         >
           <nav aria-label="Menu" className="flex flex-col">
             {LINKS.map((link) => (

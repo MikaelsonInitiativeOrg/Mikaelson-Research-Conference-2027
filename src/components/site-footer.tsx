@@ -40,6 +40,8 @@ export function SiteFooter() {
           <Link href="/speakers" className="hover:text-turquoise">Speakers</Link>
           <Link href="/sponsors" className="hover:text-turquoise">Sponsors</Link>
           <Link href="/tickets" className="hover:text-turquoise">Tickets</Link>
+          <Link href="/team" className="hover:text-turquoise">Team</Link>
+          <Link href="/volunteer" className="hover:text-turquoise">Volunteer</Link>
           <Link href="/#faq" className="hover:text-turquoise">Questions</Link>
         </nav>
 
