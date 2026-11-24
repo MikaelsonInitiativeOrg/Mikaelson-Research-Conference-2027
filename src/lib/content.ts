@@ -253,6 +253,7 @@ export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = 
       { name: "Juwon Mayowa", role: "Assistant Conference Director", photo: "/team/juwon-mayowa.jpg" },
       { name: "Omojuola Timothy", role: "Programme Chair", photo: "/team/timothy-omojuola.jpg" },
       { name: "Christianah Sunday", role: "Ethics and Code of Conduct Lead", photo: "/team/christianah-sunday.jpg" },
+      { name: "Constance Etiosa", role: "Sponsorship and Partnership Lead", photo: "/team/constance-etiosa.jpg" },
     ],
   },
   {
