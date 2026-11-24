@@ -252,12 +252,13 @@ export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = 
       { name: "Michael Olukayode", role: "Conference Director", photo: "/team/michael-olukayode.jpg" },
       { name: "Juwon Mayowa", role: "Assistant Conference Director", photo: "/team/juwon-mayowa.jpg" },
       { name: "Omojuola Timothy", role: "Programme Chair", photo: "/team/timothy-omojuola.jpg" },
+      { name: "Christianah Sunday", role: "Ethics and Code of Conduct Lead", photo: "/team/christianah-sunday.jpg" },
     ],
   },
   {
     group: "Programme committee",
     about: "They read the abstracts and shape the programme.",
-    members: [{ name: "Christianah Sunday", role: "Ethics and Code of Conduct Lead", photo: "/team/christianah-sunday.jpg" }],
+    members: [],
   },
   {
     group: "Operations and logistics",
@@ -265,6 +266,7 @@ export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = 
     members: [
       { name: "Nicholas Awoyemi", role: "Operations Lead", photo: "/team/nicholas-awoyemi.jpg" },
       { name: "Yusuff Fareedah", role: "Volunteer Coordinator", photo: "/team/fareedah-yusuff.jpg" },
+      { name: "Abdulra'uf Rabiu", role: "Web and Technology Lead", photo: "/team/abdulrauf-rabiu.jpg" },
     ],
   },
   {
