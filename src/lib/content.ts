@@ -270,6 +270,7 @@ export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = 
       { name: "Nicholas Awoyemi", role: "Operations Lead", photo: "/team/nicholas-awoyemi.jpg" },
       { name: "Yusuff Fareedah", role: "Volunteer Coordinator", photo: "/team/fareedah-yusuff.jpg" },
       { name: "Abdulra'uf Rabiu", role: "Web and Technology Lead", photo: "/team/abdulrauf-rabiu.jpg" },
+      { name: "Kevin Akinwunmi", role: "Sponsorship and Partnership Support", photo: "/team/kevin-akinwunmi.jpg" },
     ],
   },
   {
