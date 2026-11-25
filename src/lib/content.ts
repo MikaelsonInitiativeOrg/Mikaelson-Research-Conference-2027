@@ -270,7 +270,7 @@ export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = 
       { name: "Nicholas Awoyemi", role: "Operations Lead", photo: "/team/nicholas-awoyemi.jpg" },
       { name: "Yusuff Fareedah", role: "Volunteer Coordinator", photo: "/team/fareedah-yusuff.jpg" },
       { name: "Abdulra'uf Rabiu", role: "Web and Technology Lead", photo: "/team/abdulrauf-rabiu.jpg" },
-      { name: "Kevin Akinwunmi", role: "Sponsorship and Partnership Support", photo: "/team/kevin-akinwunmi.jpg" },
+      { name: "Kevin Akinwunmi", role: "Sponsorship and Partnership Support", photo: "/team/kevin-akinwunmi-2.jpg" },
       { name: "Rita Emmanuella", role: "Registration Coordinator", photo: "/team/rita-emmanuella.jpg" },
     ],
   },
@@ -281,5 +281,10 @@ export const TEAM: { group: string; about?: string; members: TeamMember[] }[] = 
       { name: "Olorunfemi Temiloluwa", role: "Marketing and Communications Lead", photo: "/team/temiloluwa-olorunfemi.jpg" },
       { name: "Olatunbosun Balogun", role: "Marketing and Communications Support", photo: "/team/olatunbosun-balogun.jpg" },
     ],
+  },
+  {
+    group: "Volunteers",
+    about: "The people who keep the day running, from the welcome desk to the session rooms.",
+    members: [],
   },
 ];
