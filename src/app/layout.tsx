@@ -7,10 +7,34 @@ import "./globals.css";
 const baloo = Baloo_2({ variable: "--font-baloo", subsets: ["latin"], weight: ["600", "700", "800"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
+const SITE_URL = "https://conference.mikaelsongroup.com";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: CONFERENCE.name, template: `%s | ${CONFERENCE.shortName}` },
   description:
     `${CONFERENCE.theme}. A research conference for researchers, scientists, students, doctors, engineers, religious leaders, politicians and everyone else with work to share. Submit your research for 2027.`,
+  // Explicit Open Graph tags so Meta's Sharing Debugger validates with no warnings.
+  openGraph: {
+    url: `${SITE_URL}/`,
+    type: "website",
+    title: CONFERENCE.name,
+    description: `${CONFERENCE.theme}. Submit your research for 2027.`,
+    images: [
+      {
+        url: `${SITE_URL}/og-image.png`,
+        width: 1200,
+        height: 630,
+        alt: `${CONFERENCE.name} Banner`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: CONFERENCE.name,
+    description: `${CONFERENCE.theme}. Submit your research for 2027.`,
+    images: [`${SITE_URL}/og-image.png`],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
