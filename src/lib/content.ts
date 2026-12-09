@@ -18,6 +18,9 @@ export const CONFERENCE = {
   venue: null as string | null, // e.g. "Lagos, Nigeria"
 };
 
+/** The short biography on the submission form. */
+export const BIO_WORD_LIMIT = 150;
+
 export type Capacity = {
   id: string;
   label: string; // plural, for tabs and the marquee
@@ -49,9 +52,10 @@ export const CAPACITIES: Capacity[] = [
     fits: ["Thesis and dissertation chapters", "Final-year and capstone projects", "Posters and short talks"],
   },
   {
+    // The ids stay as they were, so submissions already saved keep their category.
     id: "doctors",
-    label: "Doctors",
-    as: "a doctor or health worker",
+    label: "Health workers",
+    as: "a health worker",
     lead: "What you see in the clinic and the ward is evidence. Share studies, case reports and what you have learned about care in practice.",
     fits: ["Clinical studies and case reports", "Public health and community care", "Audits of what changed outcomes"],
   },
@@ -71,24 +75,24 @@ export const CAPACITIES: Capacity[] = [
   },
   {
     id: "politicians",
-    label: "Politicians",
-    as: "a politician or policymaker",
-    lead: "Policy is tested in public. Submit what you tried in office, what the evidence showed and what it cost.",
+    label: "Policymakers",
+    as: "a policymaker",
+    lead: "Policy is tested in public. Submit what you tried, what the evidence showed and what it cost.",
     fits: ["Policy papers and reviews", "Governance case studies", "Evidence from programmes you ran"],
   },
   {
     id: "everyone-else",
-    label: "Everyone else",
-    as: "an independent contributor",
-    lead: "Writers, artists, lawyers, teachers, farmers, organisers and elders: if you have studied something carefully, there is a place for it.",
+    label: "Other contributors",
+    as: "an independent researcher or practitioner",
+    lead: "Independent researchers and community-based practitioners, along with writers, artists, lawyers, teachers, farmers, organisers and elders: if you have studied something carefully, there is a place for it.",
     fits: ["Independent scholarship", "Practice and community reports", "Creative work with a research question"],
   },
 ];
 
 export type Track = { id: string; title: string; summary: string; topics: string[] };
 
-// The first five are the Institute's own research areas. The last two are
-// added so clinical and engineering work has a home; confirm before launch.
+// The first five are the Institute's own research areas. The last three are
+// added for the conference so clinical, engineering and legal work has a home.
 export const TRACKS: Track[] = [
   {
     id: "history",
@@ -131,6 +135,12 @@ export const TRACKS: Track[] = [
     title: "Engineering & Applied Technology",
     summary: "Things built to work, and what was learned building them.",
     topics: ["Energy, water and infrastructure", "Software, data and AI", "Agriculture and manufacturing", "Design for local conditions"],
+  },
+  {
+    id: "law",
+    title: "Law & Social Order",
+    summary: "How societies make rules, keep order and settle disputes.",
+    topics: ["Constitutional, statutory and customary law", "Courts, policing and justice systems", "Human rights and access to justice", "Conflict, peace and security"],
   },
 ];
 

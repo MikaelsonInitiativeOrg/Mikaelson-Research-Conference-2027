@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/admin/auth";
 
 export const PAGE_SIZE = 50;
 
-export { SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES, statusLabel, type SubmissionStatus } from "@/lib/admin/statuses";
+export { DECISIONS, MESSAGE_KINDS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES, statusLabel, type SubmissionStatus } from "@/lib/admin/statuses";
 import { SUBMISSION_STATUSES, TICKET_FILTERS, VOLUNTEER_STATUSES } from "@/lib/admin/statuses";
 
 export type Submission = {
@@ -16,7 +16,20 @@ export type Submission = {
   format: string; title: string; abstract: string; status: string; created_at: Date;
   decided_at: Date | null; decided_by: string | null;
   paper_pathname: string | null; paper_filename: string | null; paper_size: number | null; paper_uploaded_at: Date | null;
+  country: string; keywords: string; coauthors: string; bio: string; screening: string; screening_note: string; assigned_track: string | null;
+  recommendation: string; recommendation_note: string; recommended_at: Date | null; recommended_by: string | null;
+  revision_note: string; revision_due: string | null; revision_requested_at: Date | null; revision_received_at: Date | null;
+  instructions_sent_at: Date | null; confirmed_at: Date | null;
 };
+
+/** One reviewer's assignment to a submission. Slot 1 is the specialist, slot 2 the interdisciplinary reader. */
+export type Review = {
+  reference: string; slot: number; reviewer_name: string; reviewer_email: string; status: string; recommendation: string;
+  comments: string; conflict: boolean; conflict_note: string; assigned_at: Date; assigned_by: string; updated_at: Date;
+};
+
+/** An email sent to a contributor, for the communication tracker. */
+export type Message = { id: number; reference: string; kind: string; subject: string; body: string; sent_to: string; sent_by: string; sent_at: Date };
 
 export type Volunteer = {
   reference: string; name: string; email: string; phone: string; location: string; role: string; custom_role: string;
@@ -48,7 +61,7 @@ export async function listSubmissions(f: Filters) {
   const q = f.q?.trim();
   const status = SUBMISSION_STATUSES.some((s) => s.id === f.status) ? f.status : undefined;
   const rows = await sql<(Submission & { total: number })[]>`
-    select *, count(*) over ()::int as total from submissions
+    select *, to_char(revision_due, 'YYYY-MM-DD') as revision_due, count(*) over ()::int as total from submissions
     where true
     ${q ? sql`and (reference ilike ${like(q)} or name ilike ${like(q)} or email ilike ${like(q)} or title ilike ${like(q)} or organisation ilike ${like(q)})` : sql``}
     ${status ? sql`and status = ${status}` : sql``}
@@ -90,6 +103,22 @@ export async function listInterest(f: Filters) {
 
 export type LogEntry = { at: Date; email: string; action: string; reference: string; detail: string };
 
+/** Every reviewer assignment, for the reviewer matrix and the conflict register. */
+export async function listReviews() {
+  await requireAdmin();
+  const sql = await db();
+  return sql<(Review & { title: string; track: string; assigned_track: string | null })[]>`
+    select r.*, s.title, s.track, s.assigned_track from reviews r join submissions s using (reference)
+    order by lower(r.reviewer_name), r.reference`;
+}
+
+/** Every email sent to contributors, for the communication tracker. */
+export async function listMessages() {
+  await requireAdmin();
+  const sql = await db();
+  return sql<Message[]>`select * from messages order by sent_at desc`;
+}
+
 /** The small numbers beside each section in the sidebar. */
 export async function listVolunteers(f: Filters) {
   await requireAdmin();
@@ -121,15 +150,21 @@ const plain = <T,>(rows: T[]) => JSON.parse(JSON.stringify(rows)) as Plain<T>[];
 export async function loadWorkspace() {
   await requireAdmin();
   const sql = await db();
-  const [papers, tickets, volunteers, interest, activity] = await Promise.all([
-    sql<Submission[]>`select * from submissions order by created_at desc limit ${WORKSPACE_LIMIT}`,
+  const [papers, reviews, messages, tickets, volunteers, interest, activity] = await Promise.all([
+    sql<Submission[]>`select *, to_char(revision_due, 'YYYY-MM-DD') as revision_due from submissions order by created_at desc limit ${WORKSPACE_LIMIT}`,
+    sql<Review[]>`select * from reviews order by reference, slot`,
+    sql<Message[]>`select * from messages order by sent_at desc`,
     sql<Ticket[]>`select * from tickets order by created_at desc limit ${WORKSPACE_LIMIT}`,
     sql<Volunteer[]>`select * from volunteers order by created_at desc limit ${WORKSPACE_LIMIT}`,
     sql<Interest[]>`select * from interest order by created_at desc limit ${WORKSPACE_LIMIT}`,
     sql<LogEntry[]>`select at, email, action, reference, detail from admin_log order by at desc limit 200`,
   ]);
+  // Each paper carries its two reviews and the emails sent about it, so the workspace has them at hand.
+  const reviewsOf = new Map<string, Plain<Review>[]>(), messagesOf = new Map<string, Plain<Message>[]>();
+  for (const r of plain(reviews)) reviewsOf.set(r.reference, [...(reviewsOf.get(r.reference) ?? []), r]);
+  for (const m of plain(messages)) messagesOf.set(m.reference, [...(messagesOf.get(m.reference) ?? []), m]);
   return {
-    papers: plain(papers),
+    papers: plain(papers).map((p) => ({ ...p, reviews: reviewsOf.get(p.reference) ?? [], messages: messagesOf.get(p.reference) ?? [] })),
     tickets: plain(tickets.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount) }))),
     volunteers: plain(volunteers),
     interest: plain(interest),

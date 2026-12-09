@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: CONFERENCE.name, template: `%s | ${CONFERENCE.shortName}` },
   description:
-    `${CONFERENCE.theme}. A research conference for researchers, scientists, students, doctors, engineers, religious leaders, politicians and everyone else with work to share. Submit your research for 2027.`,
+    `${CONFERENCE.theme}. A research conference for researchers, scientists, students, health workers, engineers, religious leaders, policymakers and other contributors with work to share. Submit your research for 2027.`,
   // Explicit Open Graph tags so Meta's Sharing Debugger validates with no warnings.
   openGraph: {
     url: `${SITE_URL}/`,

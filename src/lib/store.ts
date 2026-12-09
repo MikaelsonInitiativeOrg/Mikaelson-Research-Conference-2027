@@ -17,14 +17,25 @@ async function toFile(name: string, entry: Record<string, unknown>) {
 }
 
 export type SubmissionRow = {
-  reference: string; name: string; email: string; capacity: string; organisation: string;
-  track: string; format: string; title: string; abstract: string;
+  reference: string; name: string; email: string; capacity: string; organisation: string; country: string;
+  track: string; format: string; title: string; abstract: string; keywords: string; coauthors: string; bio: string;
 };
 
 export async function saveSubmission(entry: SubmissionRow) {
   if (!hasDatabase()) return toFile("submissions", entry);
   const sql = await db();
   await sql`insert into submissions ${sql(entry)}`;
+}
+
+/** Records an email sent to a contributor, for the communication tracker. Never throws. */
+export async function logMessage(reference: string, kind: string, subject: string, body: string, sentTo: string, sentBy: string) {
+  if (!hasDatabase()) return;
+  try {
+    const sql = await db();
+    await sql`insert into messages (reference, kind, subject, body, sent_to, sent_by) values (${reference}, ${kind}, ${subject}, ${body}, ${sentTo}, ${sentBy})`;
+  } catch (error) {
+    console.error("Logging a message failed:", error);
+  }
 }
 
 /** Adds an email to the interest list. Returns false when it was already on it. */

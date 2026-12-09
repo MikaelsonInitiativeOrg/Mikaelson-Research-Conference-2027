@@ -5,7 +5,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { WovenBand } from "@/components/pattern";
 import { EnvelopeSend, useEnvelopeSend } from "@/components/ui/envelope-send";
-import { CAPACITIES, CONFERENCE, FORMATS, TRACKS } from "@/lib/content";
+import { Select } from "@/components/ui/select";
+import { BIO_WORD_LIMIT, CAPACITIES, CONFERENCE, FORMATS, TRACKS } from "@/lib/content";
 
 type Errors = Record<string, string>;
 
@@ -76,6 +77,8 @@ export function SubmissionForm({ initialCapacity, initialTrack }: { initialCapac
     if (!data.name?.trim()) found.name = "Enter your full name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email?.trim() ?? "")) found.email = "Enter an email address we can reply to, like name@example.com.";
     if (!data.capacity) found.capacity = "Choose the capacity you are submitting in.";
+    if (!data.country?.trim()) found.country = "Enter your country of residence, or the country your research is about.";
+    if (countWords(data.bio ?? "") > BIO_WORD_LIMIT) found.bio = `Shorten your biography to ${BIO_WORD_LIMIT} words. It is ${countWords(data.bio ?? "")} now.`;
     if (!data.track) found.track = "Choose the track closest to your work.";
     if (!data.format) found.format = "Choose how you would like to present.";
     if (!data.title?.trim()) found.title = "Give your work a title.";
@@ -161,22 +164,29 @@ export function SubmissionForm({ initialCapacity, initialTrack }: { initialCapac
                 </label>
               ))}
             </div>
+            <p className="mt-2.5 text-[0.95rem] leading-relaxed text-ink-muted">
+              Choose what describes your actual work. You do not need an academic post. This helps us understand who is submitting; it does not decide whether your work is accepted.
+            </p>
           </Choices>
 
-          <Field id="organisation" label="Organisation" hint="Optional">
+          <Field id="organisation" label="Institution or organisation" hint="Where applicable">
             <input id="organisation" name="organisation" autoComplete="organization" className={control} />
+          </Field>
+
+          <Field id="country" label="Country of residence or research context" error={errors.country}>
+            <input id="country" name="country" autoComplete="country-name" className={control} {...invalid("country")} />
           </Field>
         </section>
 
         <section aria-labelledby="your-work" className="grid gap-6 border-t border-teal/15 pt-10">
           <h2 id="your-work" className={legend}>Your work</h2>
           <Field id="track" label="Track" error={errors.track}>
-            <select id="track" name="track" defaultValue={initialTrack} className={control} {...invalid("track")}>
+            <Select id="track" name="track" defaultValue={initialTrack} {...invalid("track")}>
               <option value="" disabled>Choose a track</option>
               {TRACKS.map((t) => (
                 <option key={t.id} value={t.id}>{t.title}</option>
               ))}
-            </select>
+            </Select>
           </Field>
 
           <Choices name="format" label="Way to present" error={errors.format}>
@@ -207,6 +217,18 @@ export function SubmissionForm({ initialCapacity, initialTrack }: { initialCapac
             <p className={`mt-1.5 text-[0.95rem] ${words > limit ? "font-semibold text-[#a3261b]" : "text-ink-muted"}`}>
               {words} of {limit} words
             </p>
+          </Field>
+
+          <Field id="keywords" label="Keywords" hint="Recommended. Up to six, separated by commas">
+            <input id="keywords" name="keywords" className={control} placeholder="For example: oral history, archives, Lagos" />
+          </Field>
+
+          <Field id="coauthors" label="Co-authors or collaborators" hint="Where applicable. Name and organisation, one per line">
+            <textarea id="coauthors" name="coauthors" rows={3} className={`${control} py-3 leading-relaxed`} />
+          </Field>
+
+          <Field id="bio" label="Short biography" hint={`Recommended. Up to ${BIO_WORD_LIMIT} words about your work`} error={errors.bio}>
+            <textarea id="bio" name="bio" rows={4} className={`${control} py-3 leading-relaxed`} {...invalid("bio")} />
           </Field>
         </section>
 

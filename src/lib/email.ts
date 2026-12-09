@@ -89,7 +89,7 @@ const when = () => [
 
 // ── Submissions ──
 
-type Submission = { reference: string; name: string; email: string; capacity: string; organisation: string; track: string; format: string; title: string; abstract: string };
+type Submission = { reference: string; name: string; email: string; capacity: string; organisation: string; country: string; track: string; format: string; title: string; abstract: string; keywords: string; coauthors: string; bio: string };
 
 export function submissionEmails(s: Submission): Email[] {
   const rows: [string, string][] = [
@@ -114,7 +114,10 @@ export function submissionEmails(s: Submission): Email[] {
       subject: `New abstract ${s.reference}: ${s.title}`,
       heading: "New abstract submitted",
       intro: `${s.name} (${s.email}) sent an abstract.`,
-      rows: [...rows, ["Organisation", s.organisation || "Not given"], ["Abstract", s.abstract]],
+      rows: [
+        ...rows, ["Organisation", s.organisation || "Not given"], ["Country", s.country], ["Keywords", s.keywords || "Not given"],
+        ["Co-authors", s.coauthors || "None given"], ["Biography", s.bio || "Not given"], ["Abstract", s.abstract],
+      ],
     },
   ];
 }
@@ -227,6 +230,34 @@ export function decisionEmail(s: Decided, decision: "accepted" | "declined", upl
     intro: `Thank you, ${s.name}, for sending your abstract to the ${CONFERENCE.shortName}. After review, we are not able to include it in this year's programme.`,
     rows,
     body: ["We know the work behind every abstract, and we are grateful you shared yours. You are still welcome to attend the conference."],
+  };
+}
+
+// ── The review workflow: clarification, revision, instructions and confirmation ──
+// The wording of each message is written in the admin by the Programme Research Lead; these add the
+// heading, the submission's details and, where it applies, the deadline or upload button.
+
+export type WorkflowKind = "clarification" | "revision" | "instructions" | "confirmation";
+
+const WORKFLOW: Record<WorkflowKind, { subject: string; heading: string; intro: (name: string) => string }> = {
+  clarification: { subject: "More information needed", heading: "We need a little more information", intro: (n) => `${n}, before your abstract goes further we need you to clarify something.` },
+  revision: { subject: "Revisions requested", heading: "Revisions requested", intro: (n) => `${n}, the reviewers have asked for changes to your submission before a final decision is made.` },
+  instructions: { subject: "Preparing your presentation", heading: "Preparing your presentation", intro: (n) => `${n}, here is what to prepare for your accepted submission.` },
+  confirmation: { subject: "Your presentation is confirmed", heading: "Your presentation is confirmed", intro: (n) => `${n}, your participation in the ${CONFERENCE.shortName} is confirmed.` },
+};
+
+export function workflowEmail(kind: WorkflowKind, s: Decided, message: string, extra: { due?: string; uploadUrl?: string } = {}): Email {
+  const w = WORKFLOW[kind];
+  const rows: [string, string][] = [["Reference", s.reference], ["Title", s.title], ["Track", label(TRACKS, s.track)], ["Way to present", label(FORMATS, s.format)]];
+  if (extra.due) rows.push(["Send it by", extra.due]);
+  return {
+    to: s.email,
+    subject: `${w.subject}: ${s.reference}`,
+    heading: w.heading,
+    intro: w.intro(s.name),
+    ...(extra.uploadUrl ? { action: { label: kind === "revision" ? "Upload your revised paper" : "Upload your paper", href: extra.uploadUrl } } : {}),
+    rows,
+    body: [...message.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean), "Reply to this email if you have any questions, and quote your reference."],
   };
 }
 

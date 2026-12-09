@@ -6,6 +6,7 @@ import { TicketStub } from "@/components/ticket-stub";
 import { Button, buttonClass } from "@/components/ui/button";
 import { CAPACITIES, MAX_TICKETS_PER_ORDER, TICKETS } from "@/lib/content";
 import { priceLabel } from "@/lib/tickets";
+import { Select } from "@/components/ui/select";
 
 type Errors = Record<string, string>;
 type Reserved = { reference: string; name: string; quantity: number; ticketId: string };
@@ -139,21 +140,21 @@ export function TicketForm() {
             <label htmlFor="capacity" className={labelClass}>
               Attending as<span className="ml-2 font-normal text-ink-muted">Optional</span>
             </label>
-            <select id="capacity" name="capacity" defaultValue="" className={control} {...invalid("capacity")}>
+            <Select id="capacity" name="capacity" defaultValue="" {...invalid("capacity")}>
               <option value="">Prefer not to say</option>
               {CAPACITIES.map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
               ))}
-            </select>
+            </Select>
             {errors.capacity && <p id="capacity-error" className={errorClass}>{errors.capacity}</p>}
           </div>
           <div>
             <label htmlFor="quantity" className={labelClass}>Tickets</label>
-            <select id="quantity" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} className={control} {...invalid("quantity")}>
+            <Select id="quantity" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} {...invalid("quantity")}>
               {Array.from({ length: MAX_TICKETS_PER_ORDER }, (_, n) => (
                 <option key={n + 1} value={n + 1}>{n + 1}</option>
               ))}
-            </select>
+            </Select>
             {errors.quantity && <p id="quantity-error" className={errorClass}>{errors.quantity}</p>}
           </div>
         </div>

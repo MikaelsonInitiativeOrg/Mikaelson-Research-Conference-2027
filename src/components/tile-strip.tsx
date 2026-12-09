@@ -18,7 +18,7 @@ const STATS = [
 
 const PEOPLE = [
   { label: "Researchers", tone: "bg-parchment-soft text-teal", shape: <Clover color="var(--lagoon)" className="size-24" /> },
-  { label: "Doctors", tone: "bg-teal text-parchment", shape: <Burst className="size-24" /> },
+  { label: "Health workers", tone: "bg-teal text-parchment", shape: <Burst className="size-24" /> },
   { label: "Students", tone: "bg-parchment-soft text-teal", shape: <Twin color="var(--teal)" className="size-24" /> },
   { label: "Religious leaders", tone: "bg-teal text-parchment", shape: <Clover className="size-24" /> },
 ];

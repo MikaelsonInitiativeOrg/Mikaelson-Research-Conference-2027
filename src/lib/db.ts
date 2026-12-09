@@ -62,6 +62,57 @@ const SCHEMA = `
   alter table submissions add column if not exists paper_filename text;
   alter table submissions add column if not exists paper_size integer;
   alter table submissions add column if not exists paper_uploaded_at timestamptz;
+  -- The review workflow: screening, track reassignment, the track's consolidated recommendation,
+  -- revisions, post-acceptance instructions and the final presentation confirmation.
+  alter table submissions add column if not exists country text not null default '';
+  alter table submissions add column if not exists keywords text not null default '';
+  alter table submissions add column if not exists coauthors text not null default '';
+  alter table submissions add column if not exists bio text not null default '';
+  alter table submissions add column if not exists screening text not null default 'pending';
+  alter table submissions add column if not exists screening_note text not null default '';
+  alter table submissions add column if not exists assigned_track text;
+  alter table submissions add column if not exists recommendation text not null default '';
+  alter table submissions add column if not exists recommendation_note text not null default '';
+  alter table submissions add column if not exists recommended_at timestamptz;
+  alter table submissions add column if not exists recommended_by text;
+  alter table submissions add column if not exists revision_note text not null default '';
+  alter table submissions add column if not exists revision_due date;
+  alter table submissions add column if not exists revision_requested_at timestamptz;
+  alter table submissions add column if not exists revision_received_at timestamptz;
+  alter table submissions add column if not exists instructions_sent_at timestamptz;
+  alter table submissions add column if not exists confirmed_at timestamptz;
+
+  -- Two reviewers per submission: slot 1 is the specialist, slot 2 the interdisciplinary reader.
+  -- A declared conflict of interest is kept on the assignment, which makes the conflict register.
+  create table if not exists reviews (
+    reference      text not null references submissions (reference) on delete cascade,
+    slot           smallint not null check (slot in (1, 2)),
+    reviewer_name  text not null,
+    reviewer_email text not null default '',
+    status         text not null default 'pending',
+    recommendation text not null default '',
+    comments       text not null default '',
+    conflict       boolean not null default false,
+    conflict_note  text not null default '',
+    assigned_at    timestamptz not null default now(),
+    assigned_by    text not null,
+    updated_at     timestamptz not null default now(),
+    primary key (reference, slot)
+  );
+
+  -- Every email sent to a contributor about their submission, for the communication tracker.
+  create table if not exists messages (
+    id        bigint generated always as identity primary key,
+    reference text not null,
+    kind      text not null,
+    subject   text not null,
+    body      text not null default '',
+    sent_to   text not null,
+    sent_by   text not null,
+    sent_at   timestamptz not null default now()
+  );
+  create index if not exists messages_reference on messages (reference);
+
   alter table tickets add column if not exists checked_in_at timestamptz;
   alter table tickets add column if not exists cancelled_at timestamptz;
 

@@ -3,10 +3,12 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { endSession, logAdmin, redeemSignInLink, requireAdmin, sendSignInLink } from "@/lib/admin/auth";
-import { SUBMISSION_STATUSES, VOLUNTEER_STATUSES, statusLabel } from "@/lib/admin/data";
+import { DECISIONS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, VOLUNTEER_STATUSES, statusLabel, type Message, type Plain, type Review } from "@/lib/admin/data";
+import { TRACKS } from "@/lib/content";
 import { db } from "@/lib/db";
-import { decisionEmail, sendAll, uploadLinkEmail } from "@/lib/email";
+import { decisionEmail, sendAll, uploadLinkEmail, workflowEmail, type WorkflowKind } from "@/lib/email";
 import { blobEnabled, newUploadLink, revokeUploadLink } from "@/lib/papers";
+import { isEmail, logMessage } from "@/lib/store";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -42,9 +44,9 @@ type Result<T = object> = ({ ok: true; message?: string } & T) | { ok: false; er
 // ── Papers ──
 
 /** Records a decision on a paper. Accepting or declining emails the author; accepting also sends the upload link. */
-export async function decidePaper(reference: string, status: string): Promise<Result<{ status: string; decided_at: string; decided_by: string }>> {
+export async function decidePaper(reference: string, status: string): Promise<Result<{ status: string; decided_at: string; decided_by: string; messages?: Plain<Message>[] }>> {
   const admin = await requireAdmin();
-  if (!SUBMISSION_STATUSES.some((s) => s.id === status)) return { ok: false, error: "Choose a decision." };
+  if (!DECISIONS.some((s) => s.id === status)) return { ok: false, error: "Choose a decision." };
 
   const sql = await db();
   const [row] = await sql<{ name: string; email: string; title: string; track: string; format: string; decided_at: Date }[]>`
@@ -58,11 +60,16 @@ export async function decidePaper(reference: string, status: string): Promise<Re
   if (status !== "accepted") await revokeUploadLink(reference);
 
   const emailed = status === "accepted" || status === "declined";
-  if (emailed) after(() => sendAll([decisionEmail({ reference, ...row }, status as "accepted" | "declined", uploadUrl)]));
-  await logAdmin(admin, `Marked paper ${statusLabel(SUBMISSION_STATUSES, status).toLowerCase()}`, reference, emailed ? `Emailed ${row.email}` : "");
+  if (emailed) {
+    const email = decisionEmail({ reference, ...row }, status as "accepted" | "declined", uploadUrl);
+    after(() => sendAll([email]));
+    await logMessage(reference, "decision", email.subject, status === "accepted" ? "Accepted" : "Declined", row.email, admin);
+  }
+  await logAdmin(admin, `Marked paper ${statusLabel(DECISIONS, status).toLowerCase()}`, reference, emailed ? `Emailed ${row.email}` : "");
   return {
     ok: true, status, decided_at: row.decided_at.toISOString(), decided_by: admin,
     message: emailed ? `Saved. ${row.name} is being emailed the decision.` : "Saved.",
+    messages: emailed ? await messagesFor(reference) : undefined,
   };
 }
 
@@ -79,6 +86,171 @@ export async function resendUploadLink(reference: string): Promise<Result> {
   after(() => sendAll([uploadLinkEmail(row, url)]));
   await logAdmin(admin, "Sent upload link", reference, `Emailed ${row.email}`);
   return { ok: true, message: `A new upload link is on its way to ${row.email}.` };
+}
+
+// ── The review workflow ──
+
+const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
+const plainRows = <T,>(rows: T[]) => JSON.parse(JSON.stringify(rows)) as Plain<T>[];
+
+async function messagesFor(reference: string) {
+  const sql = await db();
+  return plainRows(await sql<Message[]>`select * from messages where reference = ${reference} order by sent_at desc`);
+}
+async function reviewsFor(reference: string) {
+  const sql = await db();
+  return plainRows(await sql<Review[]>`select * from reviews where reference = ${reference} order by slot`);
+}
+
+/** Step 3: initial eligibility and relevance screening. */
+export async function screenPaper(reference: string, screening: string, note: string): Promise<Result<{ screening: string; screening_note: string }>> {
+  const admin = await requireAdmin();
+  if (!SCREENING.some((s) => s.id === screening)) return { ok: false, error: "Choose a screening result." };
+  const sql = await db();
+  const [row] = await sql<{ screening: string; screening_note: string }[]>`
+    update submissions set screening = ${screening}, screening_note = ${note.trim().slice(0, 2000)}
+    where reference = ${reference} returning screening, screening_note`;
+  if (!row) return { ok: false, error: "That submission was not found. Refresh and try again." };
+  await logAdmin(admin, `Screened paper: ${statusLabel(SCREENING, screening).toLowerCase()}`, reference, note.trim().slice(0, 200));
+  return { ok: true, ...row, message: "Screening saved." };
+}
+
+/** Step 4: moves a submission to another track. The author's own choice is kept as it was. */
+export async function assignTrack(reference: string, track: string): Promise<Result<{ assigned_track: string | null }>> {
+  const admin = await requireAdmin();
+  if (track && !TRACKS.some((t) => t.id === track)) return { ok: false, error: "Choose a track." };
+  const sql = await db();
+  const [row] = await sql<{ track: string; assigned_track: string | null }[]>`
+    update submissions set assigned_track = ${track || null} where reference = ${reference} returning track, assigned_track`;
+  if (!row) return { ok: false, error: "That submission was not found. Refresh and try again." };
+  // Choosing the author's own track again clears the reassignment.
+  if (row.assigned_track === row.track) await sql`update submissions set assigned_track = null where reference = ${reference}`;
+  const assigned = row.assigned_track === row.track ? null : row.assigned_track;
+  await logAdmin(admin, assigned ? `Moved paper to ${statusLabel(TRACKS.map((t) => ({ id: t.id, label: t.title })), assigned)}` : "Kept paper in its chosen track", reference);
+  return { ok: true, assigned_track: assigned, message: "Track saved." };
+}
+
+export type ReviewInput = { reviewer_name: string; reviewer_email: string; status: string; recommendation: string; comments: string; conflict: boolean; conflict_note: string };
+
+/** Steps 4 and 5: assigns a reviewer to one of the two slots, and records their progress and recommendation. */
+export async function saveReview(reference: string, slot: number, input: ReviewInput): Promise<Result<{ reviews: Plain<Review>[]; status?: string }>> {
+  const admin = await requireAdmin();
+  if (!REVIEW_SLOTS.some((s) => s.slot === slot)) return { ok: false, error: "Unknown reviewer slot." };
+  const name = input.reviewer_name.trim().slice(0, 120), email = input.reviewer_email.trim().slice(0, 200);
+  if (!name) return { ok: false, error: "Enter the reviewer's name." };
+  if (email && !isEmail(email)) return { ok: false, error: "Enter the reviewer's email address in full, or leave it empty." };
+  if (!REVIEW_STATUSES.some((s) => s.id === input.status)) return { ok: false, error: "Choose the review's status." };
+  if (input.recommendation && !RECOMMENDATIONS.some((r) => r.id === input.recommendation)) return { ok: false, error: "Choose a recommendation." };
+  const sql = await db();
+  const entry = {
+    reference, slot, reviewer_name: name, reviewer_email: email, status: input.status, recommendation: input.recommendation,
+    comments: input.comments.trim().slice(0, 8000), conflict: Boolean(input.conflict), conflict_note: input.conflict_note.trim().slice(0, 1000), assigned_by: admin,
+  };
+  const exists = await sql`select 1 from submissions where reference = ${reference}`;
+  if (!exists.length) return { ok: false, error: "That submission was not found. Refresh and try again." };
+  await sql`
+    insert into reviews ${sql(entry)}
+    on conflict (reference, slot) do update set reviewer_name = excluded.reviewer_name, reviewer_email = excluded.reviewer_email,
+      status = excluded.status, recommendation = excluded.recommendation, comments = excluded.comments,
+      conflict = excluded.conflict, conflict_note = excluded.conflict_note, updated_at = now()`;
+  // Assigning a reviewer moves a newly received submission into review.
+  const [moved] = await sql<{ status: string }[]>`update submissions set status = 'under_review' where reference = ${reference} and status = 'received' returning status`;
+  const role = REVIEW_SLOTS.find((s) => s.slot === slot)!.label.toLowerCase();
+  await logAdmin(admin, `Saved ${role}`, reference, `${name}, ${statusLabel(REVIEW_STATUSES, input.status).toLowerCase()}${input.conflict ? ", conflict declared" : ""}`);
+  return { ok: true, reviews: await reviewsFor(reference), ...(moved ? { status: moved.status } : {}), message: "Review saved." };
+}
+
+export async function removeReview(reference: string, slot: number): Promise<Result<{ reviews: Plain<Review>[] }>> {
+  const admin = await requireAdmin();
+  const sql = await db();
+  const [row] = await sql<{ reviewer_name: string }[]>`delete from reviews where reference = ${reference} and slot = ${slot} returning reviewer_name`;
+  if (!row) return { ok: false, error: "That reviewer was already removed. Refresh to see the latest." };
+  await logAdmin(admin, "Removed reviewer", reference, row.reviewer_name);
+  return { ok: true, reviews: await reviewsFor(reference), message: `${row.reviewer_name} removed.` };
+}
+
+/** Step 6: the track's consolidated recommendation, sent on to the Conference Director. */
+export async function recommendPaper(reference: string, recommendation: string, note: string): Promise<Result<{ recommendation: string; recommendation_note: string; recommended_at: string | null; recommended_by: string | null }>> {
+  const admin = await requireAdmin();
+  if (recommendation && !RECOMMENDATIONS.some((r) => r.id === recommendation)) return { ok: false, error: "Choose a recommendation." };
+  const sql = await db();
+  const [row] = await sql<{ recommendation: string; recommendation_note: string; recommended_at: Date | null; recommended_by: string | null }[]>`
+    update submissions set recommendation = ${recommendation}, recommendation_note = ${note.trim().slice(0, 4000)},
+      recommended_at = ${recommendation ? sql`now()` : null}, recommended_by = ${recommendation ? admin : null}
+    where reference = ${reference} returning recommendation, recommendation_note, recommended_at, recommended_by`;
+  if (!row) return { ok: false, error: "That submission was not found. Refresh and try again." };
+  await logAdmin(admin, recommendation ? `Recommended: ${statusLabel(RECOMMENDATIONS, recommendation).toLowerCase()}` : "Cleared the track recommendation", reference);
+  return { ok: true, ...row, recommended_at: iso(row.recommended_at), message: recommendation ? "Recommendation sent to the Conference Director." : "Recommendation cleared." };
+}
+
+type Contributor = { reference: string; name: string; email: string; title: string; track: string; format: string; status: string };
+async function contributor(reference: string) {
+  const sql = await db();
+  const [row] = await sql<Contributor[]>`select reference, name, email, title, coalesce(assigned_track, track) as track, format, status from submissions where reference = ${reference}`;
+  return row;
+}
+
+/** Step D: asks the author for changes, with a deadline, and holds the decision until they come back. */
+export async function requestRevision(reference: string, note: string, due: string): Promise<Result<{ status: string; revision_note: string; revision_due: string; revision_requested_at: string | null; revision_received_at: null; messages: Plain<Message>[] }>> {
+  const admin = await requireAdmin();
+  const text = note.trim().slice(0, 8000);
+  if (!text) return { ok: false, error: "Write the changes you are asking for." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return { ok: false, error: "Choose the date the revision is due." };
+  const s = await contributor(reference);
+  if (!s) return { ok: false, error: "That submission was not found. Refresh and try again." };
+  if (s.status === "accepted" || s.status === "declined") return { ok: false, error: "This submission already has a final decision." };
+  const sql = await db();
+  const [row] = await sql<{ revision_requested_at: Date }[]>`
+    update submissions set status = 'revision', revision_note = ${text}, revision_due = ${due}, revision_requested_at = now(), revision_received_at = null
+    where reference = ${reference} returning revision_requested_at`;
+  const dueLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${due}T00:00:00Z`));
+  const email = workflowEmail("revision", s, text, { due: dueLabel });
+  after(() => sendAll([email]));
+  await logMessage(reference, "revision", email.subject, text, s.email, admin);
+  await logAdmin(admin, "Requested a revision", reference, `Due ${due}, emailed ${s.email}`);
+  return { ok: true, status: "revision", revision_note: text, revision_due: due, revision_requested_at: iso(row.revision_requested_at), revision_received_at: null, messages: await messagesFor(reference), message: `${s.name} is being emailed the revision request.` };
+}
+
+/** Records that the revised submission came back, and returns it to review. */
+export async function markRevisionReceived(reference: string): Promise<Result<{ status: string; revision_received_at: string | null }>> {
+  const admin = await requireAdmin();
+  const sql = await db();
+  const [row] = await sql<{ revision_received_at: Date }[]>`
+    update submissions set revision_received_at = now(), status = 'under_review'
+    where reference = ${reference} and status = 'revision' returning revision_received_at`;
+  if (!row) return { ok: false, error: "No revision is outstanding for this submission. Refresh to see the latest." };
+  await logAdmin(admin, "Received a revision", reference);
+  return { ok: true, status: "under_review", revision_received_at: iso(row.revision_received_at), message: "Revision received. The submission is back under review." };
+}
+
+/**
+ * Steps B, E and F: a clarification request, the post-acceptance instructions for the assigned
+ * format, and the final presentation confirmation. The wording comes from the admin.
+ */
+export async function sendWorkflowMessage(reference: string, kind: Exclude<WorkflowKind, "revision">, text: string, withUpload = false): Promise<Result<{ messages: Plain<Message>[]; instructions_sent_at?: string | null; confirmed_at?: string | null }>> {
+  const admin = await requireAdmin();
+  if (!["clarification", "instructions", "confirmation"].includes(kind)) return { ok: false, error: "Unknown message." };
+  const body = text.trim().slice(0, 8000);
+  if (!body) return { ok: false, error: "Write the message first." };
+  const s = await contributor(reference);
+  if (!s) return { ok: false, error: "That submission was not found. Refresh and try again." };
+  if (kind !== "clarification" && s.status !== "accepted") return { ok: false, error: "Only accepted submissions get instructions and a confirmation." };
+  if (withUpload && !blobEnabled()) return { ok: false, error: "Paper uploads are not switched on yet: the Blob store is not connected." };
+  const uploadUrl = withUpload ? await newUploadLink(reference) : undefined;
+  const email = workflowEmail(kind, s, body, { uploadUrl });
+  after(() => sendAll([email]));
+  const sql = await db();
+  let stamp: Date | undefined;
+  if (kind === "instructions") [{ instructions_sent_at: stamp }] = await sql<{ instructions_sent_at: Date }[]>`update submissions set instructions_sent_at = now() where reference = ${reference} returning instructions_sent_at`;
+  if (kind === "confirmation") [{ confirmed_at: stamp }] = await sql<{ confirmed_at: Date }[]>`update submissions set confirmed_at = now() where reference = ${reference} returning confirmed_at`;
+  await logMessage(reference, kind, email.subject, body, s.email, admin);
+  await logAdmin(admin, `Sent ${kind === "clarification" ? "a clarification request" : kind === "instructions" ? "post-acceptance instructions" : "the presentation confirmation"}`, reference, `Emailed ${s.email}`);
+  return {
+    ok: true, messages: await messagesFor(reference),
+    ...(kind === "instructions" ? { instructions_sent_at: iso(stamp) } : {}),
+    ...(kind === "confirmation" ? { confirmed_at: iso(stamp) } : {}),
+    message: `Sent to ${s.email}.`,
+  };
 }
 
 // ── Volunteers ──

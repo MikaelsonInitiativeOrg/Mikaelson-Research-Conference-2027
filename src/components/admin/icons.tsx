@@ -27,6 +27,9 @@ export const ActivityIcon = (p: SVGProps<SVGSVGElement>) => (
 export const HandIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><circle cx="9" cy="7" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6.5 6.5 0 0 1 3.5 6" /></Icon>
 );
+export const ReviewIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><circle cx="10" cy="10" r="6" /><path d="m7.5 10 1.8 1.8L13 8.2M14.5 14.5 20 20" /></Icon>
+);
 export const SearchIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></Icon>
 );

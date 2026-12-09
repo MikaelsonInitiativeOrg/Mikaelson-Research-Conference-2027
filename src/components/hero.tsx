@@ -40,7 +40,7 @@ export function Hero() {
             The call for research is open
           </p>
           <p className="rise mx-auto mt-1 max-w-md text-[1.0625rem] leading-relaxed text-parchment/90" style={i(2)}>
-            Researchers, scientists, students, doctors, engineers, religious leaders and politicians, in one room.
+            Researchers, scientists, students, health workers, engineers, religious leaders and policymakers, in one room.
           </p>
 
           <div className="rise mt-8 flex flex-wrap justify-center gap-3" style={i(3)}>
