@@ -1,6 +1,17 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The sponsor presentation is a self-contained page in public/, sent to funders by email.
+  // It lives at /sponsor-deck and is kept out of search results.
+  async rewrites() {
+    return [{ source: "/sponsor-deck", destination: "/sponsor-deck.html" }];
+  },
+  async headers() {
+    return ["/sponsor-deck", "/sponsor-deck.html", "/sponsor-deck/:path*"].map((source) => ({
+      source,
+      headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    }));
+  },
   // The sponsors page used to be called partners; old links still land on it.
   async redirects() {
     return [
