@@ -1,9 +1,5 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
-import {
-  DISCONTINUED_POSITION_SLUGS,
-  SEED_POSITIONS,
-} from "./recruitment/positions";
 
 /**
  * The Neon database. The Vercel integration sets DATABASE_URL (the pooled address), so prepared
@@ -169,7 +165,7 @@ const SCHEMA = `
     detail     text not null default ''
   );
 
-  -- Organising team recruitment positions (seeded from defaults, managed in admin).
+  -- Organising team recruitment (closed). The tables stay so earlier applications are kept.
   create table if not exists recruitment_positions (
     id                text primary key,
     slug              text unique not null,
@@ -245,49 +241,9 @@ const SCHEMA = `
 `;
 
 const SCHEMA_VERSION = createHash("sha256")
-  .update(`${SCHEMA}\n${DISCONTINUED_POSITION_SLUGS.join(",")}\njsonb-array-fix-v1`)
+  .update(SCHEMA)
   .digest("hex")
   .slice(0, 16);
-
-async function seedPositions(sql: postgres.Sql) {
-  for (const pos of SEED_POSITIONS) {
-    await sql`
-      insert into recruitment_positions (
-        id, slug, title, department, reports_to, short_description, summary,
-        responsibilities, qualifications, deadline, status, published, sort_order
-      ) values (
-        ${pos.slug}, ${pos.slug}, ${pos.title}, ${pos.department}, ${pos.reportsTo},
-        ${pos.shortDescription}, ${pos.summary},
-        ${sql.json(pos.responsibilities)},
-        ${sql.json(pos.qualifications)},
-        ${pos.deadline}, ${pos.status}, ${pos.published}, ${pos.sortOrder}
-      )
-      on conflict (slug) do update set
-        sort_order = excluded.sort_order,
-        responsibilities = case
-          when jsonb_typeof(recruitment_positions.responsibilities) <> 'array'
-            or jsonb_array_length(recruitment_positions.responsibilities) = 0
-          then excluded.responsibilities
-          else recruitment_positions.responsibilities
-        end,
-        qualifications = case
-          when jsonb_typeof(recruitment_positions.qualifications) <> 'array'
-            or jsonb_array_length(recruitment_positions.qualifications) = 0
-          then excluded.qualifications
-          else recruitment_positions.qualifications
-        end
-    `;
-  }
-
-  for (const discontinuedSlug of DISCONTINUED_POSITION_SLUGS) {
-    await sql`
-      update recruitment_positions
-      set status = 'closed', published = false, updated_at = now()
-      where slug = ${discontinuedSlug}
-        and (status <> 'closed' or published <> false)
-    `;
-  }
-}
 
 /**
  * Brings the tables up to date, once per server instance. A single quick read finds out whether the
@@ -297,7 +253,6 @@ async function prepare(sql: postgres.Sql) {
   const current = await sql<{ value: string }[]>`select value from app_meta where key = 'schema'`.catch(() => []);
   if (current[0]?.value === SCHEMA_VERSION) return;
   await sql.unsafe(SCHEMA);
-  await seedPositions(sql);
   await sql`insert into app_meta (key, value) values ('schema', ${SCHEMA_VERSION}) on conflict (key) do update set value = excluded.value`;
 }
 

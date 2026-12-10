@@ -22,6 +22,8 @@ const LINKS_PER_WINDOW = 5; // per address per LINK_MINUTES, so the form cannot 
 
 export const adminEnabled = hasDatabase;
 
+// "recruitment" admins (RECRUITMENT_ADMIN_EMAILS) used to run team recruitment. Recruitment has closed,
+// so this role now sees only the Volunteers screen.
 export type AdminRole = "super_admin" | "recruitment";
 
 export interface AdminSession {
@@ -126,7 +128,7 @@ export async function requireAdminSession(requiredRole?: AdminRole): Promise<Adm
   const session = await getAdminSession();
   if (!session) redirect("/admin/sign-in");
   if (requiredRole === "super_admin" && session.role !== "super_admin") {
-    redirect("/admin?s=recruitment");
+    redirect("/admin?s=volunteers");
   }
   return session;
 }

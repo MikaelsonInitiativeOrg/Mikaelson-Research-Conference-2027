@@ -9,12 +9,10 @@ import {
 } from "@/app/admin/actions";
 import { ActivityIcon, CheckIcon, DownloadIcon, HandIcon, HomeIcon, LogOutIcon, MailIcon, PaperIcon, ReviewIcon, SearchIcon, TicketIcon } from "@/components/admin/icons";
 import { Overview, stageOf, type Scope } from "@/components/admin/overview";
-import { PositionsPane, RecruitmentApplicationPane } from "@/components/admin/recruitment-panes";
 import { btn, control } from "@/components/admin/styles";
 import type { Workspace as Data } from "@/lib/admin/data";
-import { isDiscontinuedPosition } from "@/lib/recruitment/positions";
 import {
-  DECISIONS, MESSAGE_KINDS, RECOMMENDATIONS, RECRUITMENT_STATUSES, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES,
+  DECISIONS, MESSAGE_KINDS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES,
 } from "@/lib/admin/statuses";
 import { CAPACITIES, FORMATS, TICKETS, TRACKS } from "@/lib/content";
 import { roleName } from "@/lib/volunteers";
@@ -29,15 +27,13 @@ type Paper = Data["papers"][number];
 type Ticket = Data["tickets"][number];
 type Volunteer = Data["volunteers"][number];
 type Review = Paper["reviews"][number];
-type Section = "overview" | "papers" | "reviewers" | "tickets" | "recruitment" | "positions" | "volunteers" | "interest" | "activity";
+type Section = "overview" | "papers" | "reviewers" | "tickets" | "volunteers" | "interest" | "activity";
 
 const SECTIONS: { id: Section; label: string; icon: typeof PaperIcon; superOnly?: boolean }[] = [
   { id: "overview", label: "Overview", icon: HomeIcon, superOnly: true },
   { id: "papers", label: "Papers", icon: PaperIcon, superOnly: true },
   { id: "reviewers", label: "Reviewers", icon: ReviewIcon, superOnly: true },
   { id: "tickets", label: "Tickets", icon: TicketIcon, superOnly: true },
-  { id: "recruitment", label: "Recruitment", icon: HandIcon },
-  { id: "positions", label: "Positions", icon: PaperIcon },
   { id: "volunteers", label: "Volunteers", icon: HandIcon },
   { id: "interest", label: "Interest list", icon: MailIcon, superOnly: true },
   { id: "activity", label: "Activity", icon: ActivityIcon },
@@ -160,33 +156,6 @@ function rowsFor(section: Section, d: Data): Row[] {
         id: v.reference, top: `${roleName(v.role, v.custom_role)}, ${v.location}`, title: v.name, status: v.status, statusText: label(VOLUNTEER_STATUSES, v.status),
         when: v.created_at, tag: v.cv_pathname ? "CV" : undefined, search: `${v.reference} ${v.name} ${v.email} ${v.location}`,
       }));
-    case "recruitment":
-      return d.recruitment.map((a) => {
-        const roleTitle = d.positions.find((p) => p.slug === a.position_slug)?.title ?? a.position_slug;
-        const discontinued = isDiscontinuedPosition(a.position_slug);
-        return {
-          id: a.reference,
-          top: `${roleTitle}${discontinued ? " (Discontinued)" : ""}`,
-          title: a.full_name,
-          status: a.status,
-          statusText: label(RECRUITMENT_STATUSES, a.status),
-          when: a.created_at,
-          tag: a.cv_url ? "CV" : undefined,
-          search: `${a.reference} ${a.full_name} ${a.email} ${roleTitle} ${a.city_state}`,
-        };
-      });
-    case "positions":
-      return d.positions
-        .filter((p) => !isDiscontinuedPosition(p.slug))
-        .map((p) => ({
-          id: p.slug,
-          top: p.department,
-          title: p.title,
-          status: p.status,
-          statusText: `${p.status === "open" ? "Open" : "Closed"}${p.published ? "" : " (Draft)"} · ${p.application_count} apps`,
-          when: p.updated_at,
-          search: `${p.slug} ${p.title} ${p.department}`,
-        }));
     case "interest":
       return d.interest.map((i) => ({ id: i.email, top: "Interest list", title: i.email, when: i.created_at, search: i.email }));
     case "activity":
@@ -199,11 +168,6 @@ const FILTERS: Partial<Record<Section, readonly { id: string; label: string }[]>
   reviewers: [{ id: "f:conflict", label: "Conflict declared" }],
   tickets: TICKET_FILTERS,
   volunteers: VOLUNTEER_STATUSES,
-  recruitment: RECRUITMENT_STATUSES,
-  positions: [
-    { id: "open", label: "Open" },
-    { id: "closed", label: "Closed" },
-  ],
 };
 
 export function Workspace({ data, email, uploadsOn, initial }: { data: Data; email: string; uploadsOn: boolean; initial: { s?: string; id?: string } }) {
@@ -213,7 +177,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     () => SECTIONS.filter((s) => !s.superOnly || d.role === "super_admin"),
     [d.role],
   );
-  const defaultSection = visibleSections[0]?.id ?? "recruitment";
+  const defaultSection = visibleSections[0]?.id ?? "volunteers";
   const [section, setSection] = useState<Section>(
     visibleSections.some((s) => s.id === initial.s) ? (initial.s as Section) : defaultSection,
   );
@@ -224,8 +188,6 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
   const [scope, setScope] = useState<Scope | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
-  const [creatingPosition, setCreatingPosition] = useState(false);
   const [mobileDetail, setMobileDetail] = useState(Boolean(initial.id));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [refreshing, startRefresh] = useTransition();
@@ -272,16 +234,12 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     return rowsFor(section, d).filter((r) => {
       if (inScope && !inScope.has(r.id)) return false;
       if (term && !r.search.toLowerCase().includes(term)) return false;
-      if (section === "recruitment" && roleFilter) {
-        const app = d.recruitment.find((a) => a.reference === r.id);
-        if (app?.position_slug !== roleFilter) return false;
-      }
       if (!filter) return true;
       if (filter === "checked-in") return r.statusText === "Checked in";
       if (filter.startsWith("f:")) return r.flags?.includes(filter) ?? false;
       return r.status === filter;
     });
-  }, [d, section, q, filter, roleFilter, scope]);
+  }, [d, section, q, filter, scope]);
 
   const currentId = selected[section] && rows.some((r) => r.id === selected[section]) ? selected[section] : rows[0]?.id;
 
@@ -293,16 +251,13 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
   }, [section, currentId]);
 
   const pick = (id: string) => {
-    setCreatingPosition(false);
     setSelected((s) => ({ ...s, [section]: id }));
     setMobileDetail(true);
   };
   const go = (s: Section) => {
     setSection(s);
-    setCreatingPosition(false);
     setQ("");
     setFilter("");
-    setRoleFilter("");
     setScope(null);
     setMobileDetail(false);
   };
@@ -391,8 +346,6 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     papers: d.papers.length,
     reviewers: reviewers.length,
     tickets: d.tickets.filter((t) => t.status !== "cancelled").length,
-    recruitment: d.recruitment.length,
-    positions: d.positions.filter((p) => !isDiscontinuedPosition(p.slug) && p.status === "open").length,
     volunteers: d.volunteers.length,
     interest: d.interest.length,
     activity: 0,
@@ -449,22 +402,10 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             </h1>
             <div className="flex items-center gap-1">
               {section === "tickets" && <Link href="/admin/door" className={btn("ghost", "h-8 px-2 text-xs md:hidden")}>Door</Link>}
-              {section === "positions" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreatingPosition(true);
-                    setMobileDetail(true);
-                  }}
-                  className={btn("primary", "h-8 px-2.5 text-xs")}
-                >
-                  + New
-                </button>
-              )}
               <button onClick={refresh} className={btn("ghost", "h-8 px-2 text-xs")} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh"}</button>
-              {section !== "activity" && section !== "positions" && (
+              {section !== "activity" && (
                 <a
-                  href={`/admin/export/${section === "reviewers" ? "reviews" : section}${section === "recruitment" && roleFilter ? `?role=${encodeURIComponent(roleFilter)}` : ""}`}
+                  href={`/admin/export/${section === "reviewers" ? "reviews" : section}`}
                   className={btn("ghost", "h-8 px-2 text-xs")}
                   title="Export CSV"
                   download
@@ -495,45 +436,17 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
               <button onClick={() => go("overview")} className="text-xs text-ws-accent hover:underline">Back to overview</button>
             </p>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            {/* Recruitment has two filters, so its search gets a row of its own. */}
-            <div className={`relative min-w-0 flex-1 ${section === "recruitment" ? "basis-full" : ""}`}>
+          <div className="mt-3 flex gap-2">
+            <div className="relative min-w-0 flex-1">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ws-muted" />
               <label htmlFor="ws-search" className="sr-only">Search {current.label.toLowerCase()}</label>
               <input ref={search} id="ws-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search   /"
                 className="h-9 w-full rounded-md border border-ws-line bg-ws-bg pr-2 pl-8 text-[15px] outline-none focus:border-ws-accent focus:bg-ws-panel sm:text-sm" />
             </div>
-            {section === "recruitment" && (
-              <>
-                <label htmlFor="ws-role-filter" className="sr-only">Role</label>
-                <select
-                  id="ws-role-filter"
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  className="h-9 min-w-0 flex-1 rounded-md border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm"
-                >
-                  <option value="">All roles</option>
-                  {d.positions
-                    .filter((p) => !isDiscontinuedPosition(p.slug))
-                    .map((p) => (
-                      <option key={p.slug} value={p.slug}>{p.title}</option>
-                    ))}
-                  {d.positions.some((p) => isDiscontinuedPosition(p.slug) && p.application_count > 0) && (
-                    <optgroup label="Discontinued (Historical)">
-                      {d.positions
-                        .filter((p) => isDiscontinuedPosition(p.slug) && p.application_count > 0)
-                        .map((p) => (
-                          <option key={p.slug} value={p.slug}>{p.title} (Discontinued)</option>
-                        ))}
-                    </optgroup>
-                  )}
-                </select>
-              </>
-            )}
             {FILTERS[section] && (
               <>
                 <label htmlFor="ws-filter" className="sr-only">Status</label>
-                <select id="ws-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className={`h-9 rounded-md ${section === "recruitment" ? "min-w-0 flex-1" : "w-36 shrink-0"} border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm`}>
+                <select id="ws-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-9 w-36 shrink-0 rounded-md border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm">
                   <option value="">All</option>
                   {FILTERS[section]!.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
                 </select>
@@ -591,34 +504,6 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             change={(id, c, patch) => update("tickets", id, patch, () => changeTicket(id, c))} />}
           {section === "volunteers" && <VolunteerPane key={currentId} v={d.volunteers.find((x) => x.reference === currentId)} back={() => setMobileDetail(false)}
             decide={(id, status) => update("volunteers", id, { status }, () => decideVolunteer(id, status))} />}
-          {section === "recruitment" && (
-            <RecruitmentApplicationPane
-              key={currentId}
-              app={d.recruitment.find((x) => x.reference === currentId)}
-              positions={d.positions}
-              back={() => setMobileDetail(false)}
-              onUpdated={(ref, patch) =>
-                setD((cur) => ({
-                  ...cur,
-                  recruitment: cur.recruitment.map((r) =>
-                    r.reference === ref ? { ...r, ...patch } : r,
-                  ),
-                }))
-              }
-              say={say}
-            />
-          )}
-          {section === "positions" && (
-            <PositionsPane
-              key={creatingPosition ? "new" : currentId}
-              position={d.positions.find((x) => x.slug === currentId)}
-              creating={creatingPosition}
-              back={() => setMobileDetail(false)}
-              onCancelCreate={() => setCreatingPosition(false)}
-              onSaved={refresh}
-              say={say}
-            />
-          )}
         </main>
       )}
 

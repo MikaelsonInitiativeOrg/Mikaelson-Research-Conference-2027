@@ -12,7 +12,6 @@ export {
   DECISIONS,
   MESSAGE_KINDS,
   RECOMMENDATIONS,
-  RECRUITMENT_STATUSES,
   REVIEW_SLOTS,
   REVIEW_STATUSES,
   SCREENING,
@@ -21,11 +20,9 @@ export {
   TICKET_STATUSES,
   VOLUNTEER_STATUSES,
   statusLabel,
-  type RecruitmentStatus,
   type SubmissionStatus,
 } from "@/lib/admin/statuses";
 import {
-  RECRUITMENT_STATUSES,
   SUBMISSION_STATUSES,
   TICKET_FILTERS,
   VOLUNTEER_STATUSES,
@@ -65,54 +62,6 @@ export type Ticket = {
 };
 
 export type Interest = { email: string; created_at: Date };
-
-export type RecruitmentApplication = {
-  reference: string;
-  position_slug: string;
-  second_choice_slug: string;
-  full_name: string;
-  email: string;
-  city_state: string;
-  profession: string;
-  portfolio_url: string;
-  weekly_hours: string;
-  relevant_experience: string;
-  deadline_example: string;
-  tools: string[];
-  expectations_confirmed: string[];
-  ndpa_consent: boolean;
-  cv_url: string;
-  cv_filename: string;
-  cv_size: number;
-  status: string;
-  notification_status?: string;
-  notification_error?: string;
-  notification_attempts?: number;
-  notification_sent_at?: Date | null;
-  decided_at: Date | null;
-  decided_by: string | null;
-  decision_note: string;
-  created_at: Date;
-};
-
-export type RecruitmentPositionAdmin = {
-  id: string;
-  slug: string;
-  title: string;
-  department: string;
-  reports_to: string;
-  short_description: string;
-  summary: string;
-  responsibilities: string[];
-  qualifications: string[];
-  deadline: string;
-  status: "open" | "closed";
-  published: boolean;
-  sort_order: number;
-  created_at: Date;
-  updated_at: Date;
-  application_count: number;
-};
 
 export type Filters = { q?: string; status?: string; page?: number; all?: boolean };
 
@@ -204,23 +153,6 @@ export async function listVolunteers(f: Filters) {
   return { rows, total: rows[0]?.total ?? 0, page };
 }
 
-export async function listRecruitmentApplications(f: Filters & { roleSlug?: string }) {
-  await requireAdmin();
-  const sql = await db();
-  const { limit, offset, page } = bounds(f);
-  const q = f.q?.trim();
-  const status = f.status && RECRUITMENT_STATUSES.some((s) => s.id === f.status) ? f.status : undefined;
-  const roleSlug = f.roleSlug?.trim() || undefined;
-  const rows = await sql<(RecruitmentApplication & { total: number })[]>`
-    select *, count(*) over()::int as total from recruitment_applications
-    where (${status ?? null}::text is null or status = ${status ?? ""})
-      and (${roleSlug ?? null}::text is null or position_slug = ${roleSlug ?? ""})
-      and (${q ?? null}::text is null or full_name ilike ${like(q ?? "")} or email ilike ${like(q ?? "")} or reference ilike ${like(q ?? "")})
-    order by created_at desc
-    limit ${limit} offset ${offset}`;
-  return { rows, total: rows[0]?.total ?? 0, page };
-}
-
 // ── The workspace ──
 // The admin loads everything it shows in one request, so moving between records, searching and
 // filtering happen in the browser with no further waiting. Conference numbers are small enough
@@ -235,21 +167,12 @@ const plain = <T,>(rows: T[]) => JSON.parse(JSON.stringify(rows)) as Plain<T>[];
 export async function loadWorkspace() {
   const session = await requireAdminSession();
   const sql = await db();
-  const [volunteers, recruitment, positions] = await Promise.all([
-    sql<Volunteer[]>`select * from volunteers order by created_at desc limit ${WORKSPACE_LIMIT}`,
-    sql<RecruitmentApplication[]>`select * from recruitment_applications order by created_at desc limit ${WORKSPACE_LIMIT}`,
-    sql<RecruitmentPositionAdmin[]>`
-      select p.*,
-        (select count(*)::int from recruitment_applications a where a.position_slug = p.slug) as application_count
-      from recruitment_positions p
-      order by p.sort_order asc, p.created_at asc
-    `,
-  ]);
+  const volunteers = await sql<Volunteer[]>`select * from volunteers order by created_at desc limit ${WORKSPACE_LIMIT}`;
 
   if (session.role !== "super_admin") {
     const activity = await sql<LogEntry[]>`
       select at, email, action, reference, detail from admin_log
-      where action ilike '%recruitment%' or action ilike '%position%' or action ilike '%volunteer%'
+      where action ilike '%volunteer%'
       order by at desc limit 200
     `;
     return {
@@ -259,8 +182,6 @@ export async function loadWorkspace() {
       tickets: [] as Plain<Ticket>[],
       volunteers: plain(volunteers),
       interest: [] as Plain<Interest>[],
-      recruitment: plain(recruitment),
-      positions: plain(positions),
       activity: plain(activity),
     };
   }
@@ -285,8 +206,6 @@ export async function loadWorkspace() {
     tickets: plain(tickets.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount) }))),
     volunteers: plain(volunteers),
     interest: plain(interest),
-    recruitment: plain(recruitment),
-    positions: plain(positions),
     activity: plain(activity),
   };
 }

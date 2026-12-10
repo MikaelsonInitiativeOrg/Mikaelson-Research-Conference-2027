@@ -2,7 +2,6 @@ import { getAdminSession, logAdmin } from "@/lib/admin/auth";
 import {
   MESSAGE_KINDS,
   RECOMMENDATIONS,
-  RECRUITMENT_STATUSES,
   REVIEW_SLOTS,
   REVIEW_STATUSES,
   SCREENING,
@@ -11,7 +10,6 @@ import {
   VOLUNTEER_STATUSES,
   listInterest,
   listMessages,
-  listRecruitmentApplications,
   listReviews,
   listSubmissions,
   listTickets,
@@ -51,7 +49,6 @@ export async function GET(request: Request, { params }: RouteContext<"/admin/exp
   const { kind } = await params;
   if (
     session.role !== "super_admin" &&
-    kind !== "recruitment" &&
     kind !== "volunteers"
   ) {
     return new Response("You do not have permission to export this section.", { status: 403 });
@@ -119,50 +116,6 @@ export async function GET(request: Request, { params }: RouteContext<"/admin/exp
       rows.map((v) => [
         v.reference, iso(v.created_at), statusLabel(VOLUNTEER_STATUSES, v.status), v.name, v.email, v.phone, v.location, roleName(v.role, v.custom_role),
         v.availability, v.hours_per_week, v.volunteered_before ? "Yes" : "No", v.linkedin, v.experience, v.motivation, v.cv_filename ?? "",
-      ]),
-    );
-  } else if (kind === "recruitment") {
-    const { rows } = await listRecruitmentApplications(filters);
-    body = csv(
-      [
-        "Reference",
-        "Applied",
-        "Status",
-        "Full Name",
-        "Email",
-        "City & State",
-        "Profession",
-        "Primary Role",
-        "Second Choice",
-        "Weekly Hours",
-        "LinkedIn / Portfolio",
-        "Tools",
-        "Relevant Experience",
-        "Deadline Example",
-        "CV / Portfolio File",
-        "Decision Note",
-        "Decided By",
-        "Decided At",
-      ],
-      rows.map((a) => [
-        a.reference,
-        iso(a.created_at),
-        statusLabel(RECRUITMENT_STATUSES, a.status),
-        a.full_name,
-        a.email,
-        a.city_state,
-        a.profession,
-        a.position_slug,
-        a.second_choice_slug,
-        a.weekly_hours,
-        a.portfolio_url,
-        Array.isArray(a.tools) ? a.tools.join("; ") : "",
-        a.relevant_experience,
-        a.deadline_example,
-        a.cv_filename,
-        a.decision_note,
-        a.decided_by ?? "",
-        iso(a.decided_at),
       ]),
     );
   } else if (kind === "interest") {

@@ -58,16 +58,6 @@ export const MESSAGE_KINDS = [
   { id: "confirmation", label: "Presentation confirmation" },
 ] as const;
 
-export const RECRUITMENT_STATUSES = [
-  { id: "received", label: "Received" },
-  { id: "under_review", label: "Under review" },
-  { id: "shortlisted", label: "Shortlisted" },
-  { id: "interview", label: "Interview" },
-  { id: "accepted", label: "Accepted" },
-  { id: "rejected", label: "Rejected" },
-] as const;
-export type RecruitmentStatus = (typeof RECRUITMENT_STATUSES)[number]["id"];
-
 export const TICKET_STATUSES = [
   { id: "reserved", label: "Reserved" },
   { id: "pending", label: "Awaiting payment" },
