@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Organising Team Recruitment",
-  description: `Join the core planning and organising team for the ${CONFERENCE.name}. Explore 5 leadership and operational roles.`,
+  description: `Join the core planning and organising team for the ${CONFERENCE.name}. Explore 4 leadership and operational roles.`,
 };
 
 export default async function RecruitmentPage() {

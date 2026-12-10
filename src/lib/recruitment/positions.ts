@@ -20,6 +20,7 @@ export const DEFAULT_DEADLINE = "2026-12-17";
 export const DISCONTINUED_POSITION_SLUGS = [
   "operations-assistant",
   "evaluation-impact-officer",
+  "content-design-lead",
 ] as const;
 
 export function isDiscontinuedPosition(slug: string): boolean {
@@ -131,32 +132,6 @@ export const SEED_POSITIONS: RecruitmentPosition[] = [
     status: "open",
     published: true,
     sortOrder: 4,
-  },
-  {
-    slug: "content-design-lead",
-    title: "Content & Design Lead",
-    department: "Communications & Design",
-    reportsTo: "Communications & Marketing Lead",
-    shortDescription:
-      "Own the visual identity, social graphics, speaker announcements, programme booklets, and print/digital collateral.",
-    summary:
-      "The Content & Design Lead shapes the visual expression of the conference—translating the Mikaelson Institute brand into compelling digital graphics, speaker cards, stage visuals, and print-ready publications.",
-    responsibilities: [
-      "Create visual assets for social media campaigns, call-for-papers announcements, and speaker spotlights.",
-      "Design the conference programme booklet, event signage, name badges, and stage/slide templates.",
-      "Maintain visual consistency across all digital and print materials in line with brand guidelines.",
-      "Collaborate with the Communications & Marketing Lead on campaign copy and content calendars.",
-      "Deliver print-ready files on schedule in coordination with the Venue & Logistics Lead.",
-    ],
-    qualifications: [
-      "Demonstrated graphic design and visual communication skills (Canva, Figma, Adobe Illustrator, Photoshop, or similar).",
-      "Must have a portfolio of previous design or editorial work.",
-      "Strong eye for typography, layout, and meeting tight campaign turnarounds.",
-    ],
-    deadline: DEFAULT_DEADLINE,
-    status: "open",
-    published: true,
-    sortOrder: 5,
   },
 ];
 

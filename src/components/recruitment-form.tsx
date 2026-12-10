@@ -713,8 +713,7 @@ export function RecruitmentForm({
                 CV, Resume or Design/Work Portfolio (Optional)
               </label>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Accepted formats: PDF, DOC, DOCX (max 10 MB). Recommended for all roles and
-                strongly encouraged for Content & Design Lead.
+                Accepted formats: PDF, DOC, DOCX (max 10 MB). Recommended for all roles.
               </p>
               <div className="mt-2 rounded-md border border-dashed border-teal/30 bg-parchment-soft p-4">
                 <input
