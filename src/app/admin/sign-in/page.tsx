@@ -13,7 +13,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/admin/sig
   return (
     <AuthCard title="Sign in to the admin">
       {link === "expired" && (
-        <p role="alert" className="mt-3 rounded-md border border-[#fecdca] bg-[#fef3f2] px-3 py-2 text-sm text-[#b42318]">
+        <p role="alert" className="mt-3 rounded-md border border-ws-danger/40 bg-ws-danger-bg px-3 py-2 text-sm text-ws-danger">
           That sign-in link has been used or has expired. Ask for a new one.
         </p>
       )}

@@ -29,16 +29,24 @@
   --color-ink-muted: var(--ink-muted);
   --color-yellow: var(--yellow);
 
-  /* The admin workspace: neutral greys, the Institute teal only as the accent. */
-  --color-ws-bg: #f7f7f8;
-  --color-ws-panel: #ffffff;
-  --color-ws-subtle: #f2f2f4;
-  --color-ws-line: #e6e6e9;
-  --color-ws-line-strong: #d4d4d8;
-  --color-ws-text: #18181b;
-  --color-ws-muted: #6b6b74;
-  --color-ws-accent: #003e45;
-  --color-ws-accent-hover: #00555e;
+  /* The admin workspace: a deep teal room, turquoise for what you can act on, yellow for what is picked. */
+  --color-ws-bg: #0b1f22;
+  --color-ws-panel: #0f2a2e;
+  --color-ws-subtle: #163a3f;
+  --color-ws-line: #1d3a3e;
+  --color-ws-line-strong: #2c5a60;
+  --color-ws-text: #e7eeee;
+  --color-ws-muted: #8fb3b5;
+  --color-ws-accent: #5ce1e6;
+  --color-ws-accent-hover: #8aeef1;
+  --color-ws-on-accent: #062b30;
+  --color-ws-highlight: #ffe665;
+  --color-ws-warn: #fcd34d;
+  --color-ws-warn-bg: #3a2f0e;
+  --color-ws-danger: #fca5a5;
+  --color-ws-danger-bg: #3d1a1a;
+  --color-ws-success: #86efac;
+  --color-ws-success-bg: #123524;
 
   --font-display: var(--font-baloo);
   --font-body: var(--font-inter);

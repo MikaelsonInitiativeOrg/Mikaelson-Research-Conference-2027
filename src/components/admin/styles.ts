@@ -1,7 +1,7 @@
 /** Admin workspace styles. Kept in a plain module so server and client components can share them. */
 
 export const control =
-  "h-9 w-full min-w-0 rounded-md border border-ws-line bg-ws-panel px-3 text-[15px] text-ws-text shadow-[0_1px_0_rgb(0_0_0/0.03)] " +
+  "h-9 w-full min-w-0 rounded-md border border-ws-line-strong bg-ws-bg px-3 text-[15px] text-ws-text shadow-[0_1px_0_rgb(0_0_0/0.03)] " +
   "placeholder:text-ws-muted/80 hover:border-ws-line-strong focus:border-ws-accent focus:outline-none focus:ring-2 focus:ring-ws-accent/15 sm:text-sm";
 
 const base =
@@ -10,9 +10,9 @@ const base =
   "active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50";
 
 const variants = {
-  primary: "bg-ws-accent text-white hover:bg-ws-accent-hover",
+  primary: "bg-ws-accent text-ws-on-accent hover:bg-ws-accent-hover",
   secondary: "border border-ws-line bg-ws-panel text-ws-text shadow-[0_1px_0_rgb(0_0_0/0.03)] hover:bg-ws-subtle",
-  danger: "border border-ws-line bg-ws-panel text-[#b42318] shadow-[0_1px_0_rgb(0_0_0/0.03)] hover:border-[#f3c5c0] hover:bg-[#fef3f2]",
+  danger: "border border-ws-line bg-ws-panel text-ws-danger shadow-[0_1px_0_rgb(0_0_0/0.03)] hover:border-ws-danger/50 hover:bg-ws-danger-bg",
   ghost: "text-ws-muted hover:bg-ws-subtle hover:text-ws-text",
 };
 

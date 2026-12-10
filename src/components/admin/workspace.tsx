@@ -7,7 +7,8 @@ import {
   assignTrack, changeTicket, decidePaper, decideVolunteer, markRevisionReceived, recommendPaper, removeReview, requestRevision,
   resendUploadLink, saveReview, screenPaper, sendWorkflowMessage, signOut, type ReviewInput,
 } from "@/app/admin/actions";
-import { ActivityIcon, CheckIcon, DownloadIcon, HandIcon, LogOutIcon, MailIcon, PaperIcon, ReviewIcon, SearchIcon, TicketIcon } from "@/components/admin/icons";
+import { ActivityIcon, CheckIcon, DownloadIcon, HandIcon, HomeIcon, LogOutIcon, MailIcon, PaperIcon, ReviewIcon, SearchIcon, TicketIcon } from "@/components/admin/icons";
+import { Overview, stageOf, type Scope } from "@/components/admin/overview";
 import { PositionsPane, RecruitmentApplicationPane } from "@/components/admin/recruitment-panes";
 import { btn, control } from "@/components/admin/styles";
 import type { Workspace as Data } from "@/lib/admin/data";
@@ -28,9 +29,10 @@ type Paper = Data["papers"][number];
 type Ticket = Data["tickets"][number];
 type Volunteer = Data["volunteers"][number];
 type Review = Paper["reviews"][number];
-type Section = "papers" | "reviewers" | "tickets" | "recruitment" | "positions" | "volunteers" | "interest" | "activity";
+type Section = "overview" | "papers" | "reviewers" | "tickets" | "recruitment" | "positions" | "volunteers" | "interest" | "activity";
 
 const SECTIONS: { id: Section; label: string; icon: typeof PaperIcon; superOnly?: boolean }[] = [
+  { id: "overview", label: "Overview", icon: HomeIcon, superOnly: true },
   { id: "papers", label: "Papers", icon: PaperIcon, superOnly: true },
   { id: "reviewers", label: "Reviewers", icon: ReviewIcon, superOnly: true },
   { id: "tickets", label: "Tickets", icon: TicketIcon, superOnly: true },
@@ -130,6 +132,8 @@ function reviewersOf(d: Data): Reviewer[] {
 
 function rowsFor(section: Section, d: Data): Row[] {
   switch (section) {
+    case "overview":
+      return [];
     case "papers":
       return d.papers.map((p) => ({
         id: p.reference, top: p.name, title: p.title, status: p.status, statusText: label(SUBMISSION_STATUSES, p.status), when: p.created_at,
@@ -216,6 +220,8 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
   const [selected, setSelected] = useState<Record<string, string | undefined>>({
     [visibleSections.some((s) => s.id === initial.s) ? (initial.s as string) : defaultSection]: initial.id,
   });
+  // A slice opened from a chart on the overview: papers by country, track, category or stage, or volunteers by area.
+  const [scope, setScope] = useState<Scope | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -253,7 +259,18 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
 
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
+    const volunteerScope = section === "volunteers" && scope?.kind === "role" && scope.value
+      ? new Set(d.volunteers.filter((v) => v.role === scope.value).map((v) => v.reference))
+      : null;
+    const inScope = volunteerScope ?? (section === "papers" && scope
+      ? new Set(d.papers.filter((p) =>
+          scope.kind === "country" ? p.country.trim() === scope.value
+          : scope.kind === "track" ? (p.assigned_track ?? p.track) === scope.value
+          : scope.kind === "category" ? p.capacity === scope.value
+          : stageOf(p) === scope.value).map((p) => p.reference))
+      : null);
     return rowsFor(section, d).filter((r) => {
+      if (inScope && !inScope.has(r.id)) return false;
       if (term && !r.search.toLowerCase().includes(term)) return false;
       if (section === "recruitment" && roleFilter) {
         const app = d.recruitment.find((a) => a.reference === r.id);
@@ -264,7 +281,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
       if (filter.startsWith("f:")) return r.flags?.includes(filter) ?? false;
       return r.status === filter;
     });
-  }, [d, section, q, filter, roleFilter]);
+  }, [d, section, q, filter, roleFilter, scope]);
 
   const currentId = selected[section] && rows.some((r) => r.id === selected[section]) ? selected[section] : rows[0]?.id;
 
@@ -286,7 +303,19 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     setQ("");
     setFilter("");
     setRoleFilter("");
+    setScope(null);
     setMobileDetail(false);
+  };
+  const openScope = (sc: Scope | null) => {
+    // Volunteers open by area as a chip, or by decision through the status filter; everything else is papers.
+    if (sc?.kind === "role" || sc?.kind === "vstatus") {
+      go("volunteers");
+      if (sc.kind === "vstatus") setFilter(sc.value);
+      else if (sc.value) setScope(sc);
+      return;
+    }
+    go("papers");
+    setScope(sc);
   };
 
   // j / k or arrows move through the list, / searches, Escape goes back on a phone.
@@ -346,6 +375,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     setSection("papers");
     setQ("");
     setFilter("");
+    setScope(null);
     setSelected((s) => ({ ...s, papers: reference }));
     setMobileDetail(true);
   };
@@ -357,6 +387,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
   }, [d]);
 
   const counts: Record<Section, number> = {
+    overview: 0,
     papers: d.papers.length,
     reviewers: reviewers.length,
     tickets: d.tickets.filter((t) => t.status !== "cancelled").length,
@@ -373,7 +404,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     <div className="flex h-dvh flex-col bg-ws-bg text-ws-text md:flex-row">
       {/* Rail: down the side on a computer, along the bottom on a phone. */}
       <nav aria-label="Admin" className="order-last flex shrink-0 justify-around border-t border-ws-line bg-ws-bg pb-[env(safe-area-inset-bottom)] md:order-first md:w-[4.5rem] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-2 md:py-3">
-        <span className="mb-3 hidden size-10 place-items-center self-center rounded-lg bg-ws-accent text-xs font-semibold text-white md:grid" aria-hidden="true">RC</span>
+        <span className="mb-3 hidden size-10 place-items-center self-center rounded-lg bg-ws-accent text-xs font-semibold text-ws-on-accent md:grid" aria-hidden="true">RC</span>
         {visibleSections.map(({ id, label: name, icon: Icon }) => {
           const active = id === section;
           return (
@@ -386,7 +417,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
               <Icon className="size-5" />
               <span className="md:sr-only">{name.split(" ")[0]}</span>
               {counts[id] > 0 && (
-                <span className="absolute top-1 right-[calc(50%-1.4rem)] min-w-4 rounded-full bg-ws-accent px-1 text-center text-[9px] leading-4 font-semibold text-white tabular-nums">{counts[id]}</span>
+                <span className="absolute top-1 right-[calc(50%-1.4rem)] min-w-4 rounded-full bg-ws-accent px-1 text-center text-[9px] leading-4 font-semibold text-ws-on-accent tabular-nums">{counts[id]}</span>
               )}
             </button>
           );
@@ -403,8 +434,14 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
         </form>
       </nav>
 
+      {section === "overview" && (
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+          <Overview d={d} open={openScope} openPaper={openPaper} go={go} />
+        </main>
+      )}
+
       {/* List */}
-      <section className={`min-h-0 flex-1 flex-col border-ws-line bg-ws-panel md:flex md:flex-none md:border-r ${wide ? "md:flex-1" : "md:w-[23rem] lg:w-[26rem]"} ${mobileDetail && !wide ? "hidden" : "flex"}`}>
+      {section !== "overview" && <section className={`min-h-0 flex-1 flex-col border-ws-line bg-ws-panel md:flex md:flex-none md:border-r ${wide ? "md:flex-1" : "md:w-[23rem] lg:w-[26rem]"} ${mobileDetail && !wide ? "hidden" : "flex"}`}>
         <header className="border-b border-ws-line px-4 pt-3 pb-3">
           <div className="flex items-center justify-between gap-2">
             <h1 className="text-[15px] font-semibold">
@@ -449,8 +486,18 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             </p>
           )}
           {section === "reviewers" && <p className="mt-0.5 text-xs text-ws-muted">Assign reviewers from a paper. Everyone assigned is listed here.</p>}
-          <div className="mt-3 flex gap-2">
-            <div className="relative flex-1">
+          {(section === "papers" || section === "volunteers") && scope && (
+            <p className="mt-2 flex items-center gap-2">
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-ws-highlight py-0.5 pr-1 pl-2.5 text-xs font-medium text-ws-on-accent">
+                <span className="truncate">{scope.label}</span>
+                <button onClick={() => setScope(null)} aria-label={`Show everything, not just ${scope.label}`} className="grid size-4 place-items-center rounded-full hover:bg-black/10">×</button>
+              </span>
+              <button onClick={() => go("overview")} className="text-xs text-ws-accent hover:underline">Back to overview</button>
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {/* Recruitment has two filters, so its search gets a row of its own. */}
+            <div className={`relative min-w-0 flex-1 ${section === "recruitment" ? "basis-full" : ""}`}>
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ws-muted" />
               <label htmlFor="ws-search" className="sr-only">Search {current.label.toLowerCase()}</label>
               <input ref={search} id="ws-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search   /"
@@ -463,7 +510,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
                   id="ws-role-filter"
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
-                  className="h-9 max-w-[9.5rem] rounded-md border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm"
+                  className="h-9 min-w-0 flex-1 rounded-md border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm"
                 >
                   <option value="">All roles</option>
                   {d.positions
@@ -486,7 +533,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             {FILTERS[section] && (
               <>
                 <label htmlFor="ws-filter" className="sr-only">Status</label>
-                <select id="ws-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-9 rounded-md border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm">
+                <select id="ws-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className={`h-9 rounded-md ${section === "recruitment" ? "min-w-0 flex-1" : "w-36 shrink-0"} border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm`}>
                   <option value="">All</option>
                   {FILTERS[section]!.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
                 </select>
@@ -522,20 +569,20 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
                     : <div className="px-4 py-3">{inner}</div>
                 ) : (
                   <button onClick={() => pick(r.id)} aria-current={active ? "true" : undefined}
-                    className={`block w-full border-l-2 px-4 py-3 text-left transition-colors duration-75 ${active ? "border-ws-accent bg-[#eef5f5]" : "border-transparent hover:bg-ws-subtle/70"}`}>
+                    className={`block w-full border-l-2 px-4 py-3 text-left transition-colors duration-75 ${active ? "border-ws-accent bg-ws-subtle" : "border-transparent hover:bg-ws-subtle/70"}`}>
                     {inner}
                   </button>
                 )}
               </li>
             );
           })}
-          {!rows.length && <li className="px-4 py-12 text-center text-sm text-ws-muted">{q || filter ? "Nothing matches." : "Nothing here yet."}</li>}
+          {!rows.length && <li className="px-4 py-12 text-center text-sm text-ws-muted">{q || filter || scope ? "Nothing matches." : "Nothing here yet."}</li>}
         </ul>
         <p className="hidden border-t border-ws-line px-4 py-2 text-[11px] text-ws-muted md:block">↑ ↓ or j k to move, / to search</p>
-      </section>
+      </section>}
 
       {/* Reading pane */}
-      {!wide && (
+      {!wide && section !== "overview" && (
         <main className={`min-h-0 min-w-0 flex-1 flex-col bg-ws-panel md:flex ${mobileDetail ? "flex" : "hidden"}`}>
           {section === "papers" && <PaperPane key={currentId} p={d.papers.find((x) => x.reference === currentId)} uploadsOn={uploadsOn} back={() => setMobileDetail(false)}
             save={(id, patch, run) => update("papers", id, patch, run)} say={say} known={reviewers} />}
@@ -576,7 +623,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
       )}
 
       {toast && (
-        <div role="status" className={`fixed bottom-20 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm text-white shadow-lg md:bottom-6 ${toast.bad ? "bg-[#b42318]" : "bg-ws-text"}`}>
+        <div role="status" className={`fixed bottom-20 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-lg px-4 py-2.5 text-sm shadow-lg md:bottom-6 ${toast.bad ? "bg-ws-danger text-[#3d1a1a]" : "bg-ws-text text-ws-bg"}`}>
           {toast.text}
         </div>
       )}
@@ -606,8 +653,8 @@ function Decision({ statuses, value, onPick, confirmFor }: { statuses: readonly 
   const [asking, setAsking] = useState<string | null>(null);
   if (asking) {
     return (
-      <span className="flex flex-wrap items-center gap-2 rounded-md bg-[#fffaeb] px-2 py-1 text-sm">
-        <span className="text-[#93370d]">{confirmFor?.(asking)}</span>
+      <span className="flex flex-wrap items-center gap-2 rounded-md bg-ws-warn-bg px-2 py-1 text-sm">
+        <span className="text-ws-warn">{confirmFor?.(asking)}</span>
         <button className={btn("primary", "h-8")} onClick={() => { onPick(asking); setAsking(null); }}>Yes, {VERB[asking] ?? label(statuses, asking).toLowerCase()}</button>
         <button className={btn("ghost", "h-8")} onClick={() => setAsking(null)}>Cancel</button>
       </span>
@@ -618,7 +665,7 @@ function Decision({ statuses, value, onPick, confirmFor }: { statuses: readonly 
       {statuses.map((s) => (
         <button key={s.id} role="radio" aria-checked={value === s.id}
           onClick={() => { if (s.id === value) return; const ask = confirmFor?.(s.id); if (ask) setAsking(s.id); else onPick(s.id); }}
-          className={`flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors duration-75 ${value === s.id ? "bg-ws-text text-white" : "text-ws-muted hover:bg-ws-subtle hover:text-ws-text"}`}>
+          className={`flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors duration-75 ${value === s.id ? "bg-ws-highlight text-ws-on-accent" : "text-ws-muted hover:bg-ws-subtle hover:text-ws-text"}`}>
           <Dot status={s.id} /> {s.label}
         </button>
       ))}
@@ -638,7 +685,7 @@ function Stage({ n, title, done, children, aside }: { n: number; title: string; 
     <section className="rounded-lg border border-ws-line p-4">
       <h3 className="flex items-center justify-between gap-2 text-sm font-semibold">
         <span className="flex items-center gap-2">
-          <span className={`grid size-5 place-items-center rounded-full text-[10px] tabular-nums ${done ? "bg-[#12b76a] text-white" : "bg-ws-subtle text-ws-muted"}`}>{done ? <CheckIcon className="size-3" /> : n}</span>
+          <span className={`grid size-5 place-items-center rounded-full text-[10px] tabular-nums ${done ? "bg-ws-success text-ws-bg" : "bg-ws-subtle text-ws-muted"}`}>{done ? <CheckIcon className="size-3" /> : n}</span>
           {title}
         </span>
         {aside}
@@ -653,7 +700,7 @@ function Segmented({ options, value, onChange, name }: { options: readonly { id:
     <span role="radiogroup" aria-label={name} className="flex flex-wrap rounded-md border border-ws-line p-0.5">
       {options.map((o) => (
         <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)}
-          className={`flex h-7 flex-1 items-center justify-center rounded px-2 text-xs font-medium whitespace-nowrap transition-colors duration-75 ${value === o.id ? "bg-ws-text text-white" : "text-ws-muted hover:bg-ws-subtle hover:text-ws-text"}`}>
+          className={`flex h-7 flex-1 items-center justify-center rounded px-2 text-xs font-medium whitespace-nowrap transition-colors duration-75 ${value === o.id ? "bg-ws-highlight text-ws-on-accent" : "text-ws-muted hover:bg-ws-subtle hover:text-ws-text"}`}>
           {o.label}
         </button>
       ))}
@@ -662,7 +709,7 @@ function Segmented({ options, value, onChange, name }: { options: readonly { id:
 }
 
 const Note = ({ tone = "muted", children }: { tone?: "muted" | "warn"; children: ReactNode }) => (
-  <p className={`text-xs leading-5 ${tone === "warn" ? "rounded-md bg-[#fffaeb] px-2 py-1.5 text-[#93370d]" : "text-ws-muted"}`}>{children}</p>
+  <p className={`text-xs leading-5 ${tone === "warn" ? "rounded-md bg-ws-warn-bg px-2 py-1.5 text-ws-warn" : "text-ws-muted"}`}>{children}</p>
 );
 
 function PaperPane({ p, uploadsOn, back, save, say, known }: { p?: Paper; uploadsOn: boolean; back: () => void; save: Save; say: (t: string, bad?: boolean) => void; known: Reviewer[] }) {
@@ -856,7 +903,7 @@ function ReviewSlot({ p, slot, title, review, save, known }: { p: Paper; slot: n
       <label className="sr-only" htmlFor={`${base}-comments`}>Assessment</label>
       <textarea id={`${base}-comments`} className={area} rows={3} value={f.comments} placeholder="Assessment notes" onChange={(e) => set({ comments: e.target.value })} />
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={f.conflict} onChange={(e) => set({ conflict: e.target.checked })} className="size-4 accent-[#b42318]" />
+        <input type="checkbox" checked={f.conflict} onChange={(e) => set({ conflict: e.target.checked })} className="size-4 accent-[#fca5a5]" />
         Conflict of interest declared
       </label>
       {f.conflict && (
@@ -974,10 +1021,10 @@ function Messages({ p, uploadsOn, save }: { p: Paper; uploadsOn: boolean; save: 
           }}>
           <label htmlFor={id} className="text-sm font-medium">{label(MESSAGE_KINDS, kind)}</label>
           <textarea id={id} className={area} rows={6} value={text} onChange={(e) => { setText(e.target.value); setError(""); }} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} />
-          {error && <p id={`${id}-error`} className="text-xs text-[#b42318]">{error}</p>}
+          {error && <p id={`${id}-error`} className="text-xs text-ws-danger">{error}</p>}
           {kind === "instructions" && uploadsOn && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={upload} onChange={(e) => setUpload(e.target.checked)} className="size-4 accent-[#003e45]" />
+              <input type="checkbox" checked={upload} onChange={(e) => setUpload(e.target.checked)} className="size-4 accent-[#5ce1e6]" />
               Include a link to upload their file (any earlier link stops working)
             </label>
           )}
@@ -1058,7 +1105,7 @@ function TicketPane({ t, back, change }: { t?: Ticket; back: () => void; change:
             ? <button className={btn("secondary", "h-11 px-5")} onClick={() => change(t.reference, "restore", { cancelled_at: null })}>Restore ticket</button>
             : <button className={btn("danger", "h-11 px-5")} onClick={() => change(t.reference, "cancel", { status: "cancelled", cancelled_at: now, checked_in_at: null })}>Cancel ticket</button>}
         </div>
-        {t.status === "pending" && !cancelled && <p className="mt-2 text-xs text-[#b54708]">Payment has not been confirmed for this order.</p>}
+        {t.status === "pending" && !cancelled && <p className="mt-2 text-xs text-ws-warn">Payment has not been confirmed for this order.</p>}
         {t.status === "paid" && !cancelled && <p className="mt-2 text-xs text-ws-muted">Cancelling does not refund the payment. Refund it in Paystack.</p>}
 
         <div className="mt-8 max-w-xl">

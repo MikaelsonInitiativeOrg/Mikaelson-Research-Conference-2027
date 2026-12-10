@@ -30,7 +30,7 @@ export function SignInForm() {
         aria-describedby={state?.error ? "email-error" : undefined}
         className={`mt-1.5 ${control}`}
       />
-      {state?.error && <p id="email-error" className="mt-1.5 text-sm text-[#b42318]">{state.error}</p>}
+      {state?.error && <p id="email-error" className="mt-1.5 text-sm text-ws-danger">{state.error}</p>}
       <button className={btn("primary", "mt-4 w-full")} disabled={pending}>
         {pending ? "Sending the link…" : "Email me a sign-in link"}
       </button>
