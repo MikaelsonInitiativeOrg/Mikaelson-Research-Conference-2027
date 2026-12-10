@@ -3,7 +3,20 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { endSession, logAdmin, redeemSignInLink, requireAdmin, sendSignInLink } from "@/lib/admin/auth";
-import { DECISIONS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, VOLUNTEER_STATUSES, statusLabel, type Message, type Plain, type Review } from "@/lib/admin/data";
+import {
+  DECISIONS,
+  RECOMMENDATIONS,
+  RECRUITMENT_STATUSES,
+  REVIEW_SLOTS,
+  REVIEW_STATUSES,
+  SCREENING,
+  SUBMISSION_STATUSES,
+  VOLUNTEER_STATUSES,
+  statusLabel,
+  type Message,
+  type Plain,
+  type Review,
+} from "@/lib/admin/data";
 import { TRACKS } from "@/lib/content";
 import { db } from "@/lib/db";
 import { decisionEmail, sendAll, uploadLinkEmail, workflowEmail, type WorkflowKind } from "@/lib/email";
@@ -46,7 +59,7 @@ type Result<T = object> = ({ ok: true; message?: string } & T) | { ok: false; er
 /** Records a decision on a paper. Accepting or declining emails the author; accepting also sends the upload link. */
 export async function decidePaper(reference: string, status: string): Promise<Result<{ status: string; decided_at: string; decided_by: string; messages?: Plain<Message>[] }>> {
   const admin = await requireAdmin();
-  if (!DECISIONS.some((s) => s.id === status)) return { ok: false, error: "Choose a decision." };
+  if (!SUBMISSION_STATUSES.some((s) => s.id === status)) return { ok: false, error: "Choose a decision." };
 
   const sql = await db();
   const [row] = await sql<{ name: string; email: string; title: string; track: string; format: string; decided_at: Date }[]>`
@@ -75,7 +88,7 @@ export async function decidePaper(reference: string, status: string): Promise<Re
 
 /** Emails the author a fresh upload link for an accepted paper. Any earlier link stops working. */
 export async function resendUploadLink(reference: string): Promise<Result> {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin("super_admin");
   if (!blobEnabled()) return { ok: false, error: "Paper uploads are not switched on yet: the Blob store is not connected." };
   const sql = await db();
   const [row] = await sql<{ reference: string; name: string; email: string; title: string; track: string; format: string }[]>`
@@ -283,7 +296,7 @@ const TICKET_CHANGES = {
  * if a payment was recorded, otherwise reserved or awaiting payment.
  */
 export async function changeTicket(reference: string, change: keyof typeof TICKET_CHANGES): Promise<Result<TicketState>> {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin("super_admin");
   if (!(change in TICKET_CHANGES)) return { ok: false, error: "Unknown change." };
   const sql = await db();
   const rows = await (change === "checkIn"
@@ -300,4 +313,152 @@ export async function changeTicket(reference: string, change: keyof typeof TICKE
   await logAdmin(admin, TICKET_CHANGES[change], reference);
   const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
   return { ok: true, status: row.status, checked_in_at: iso(row.checked_in_at), cancelled_at: iso(row.cancelled_at) };
+}
+
+// ── Organising Team Recruitment ──
+
+export async function decideRecruitmentApplication(
+  reference: string,
+  status: string,
+  note = "",
+): Promise<Result<{ status: string; decided_at: string; decided_by: string; decision_note: string }>> {
+  const admin = await requireAdmin();
+  if (!RECRUITMENT_STATUSES.some((s) => s.id === status)) {
+    return { ok: false, error: "Choose a valid recruitment status." };
+  }
+  const cleanNote = note.trim().slice(0, 1000);
+  const sql = await db();
+  const [row] = await sql<{ decided_at: Date }[]>`
+    update recruitment_applications
+    set status = ${status},
+        decided_at = now(),
+        decided_by = ${admin},
+        decision_note = ${cleanNote}
+    where reference = ${reference}
+    returning decided_at
+  `;
+  if (!row) return { ok: false, error: "Recruitment application not found." };
+  await logAdmin(
+    admin,
+    `Marked recruitment application ${statusLabel(RECRUITMENT_STATUSES, status).toLowerCase()}`,
+    reference,
+    cleanNote,
+  );
+  return {
+    ok: true,
+    status,
+    decided_at: row.decided_at.toISOString(),
+    decided_by: admin,
+    decision_note: cleanNote,
+    message: "Saved.",
+  };
+}
+
+export type PositionInput = {
+  slug?: string;
+  title: string;
+  department: string;
+  reports_to: string;
+  short_description: string;
+  summary: string;
+  responsibilities: string[];
+  qualifications: string[];
+  deadline: string;
+  status: "open" | "closed";
+  published: boolean;
+};
+
+function slugifyTitle(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+export async function createRecruitmentPosition(
+  input: PositionInput,
+): Promise<Result<{ id: string; slug: string }>> {
+  const admin = await requireAdmin();
+  const title = input.title.trim();
+  const department = input.department.trim();
+  const shortDescription = input.short_description.trim();
+  const summary = input.summary.trim();
+  const deadline = input.deadline.trim();
+  const slug = slugifyTitle(input.slug?.trim() || title);
+
+  if (!title || !department || !shortDescription || !summary || !deadline || !slug) {
+    return { ok: false, error: "Title, department, summary, short description, and deadline are required." };
+  }
+
+  const responsibilities = input.responsibilities.map((r) => r.trim()).filter(Boolean);
+  const qualifications = input.qualifications.map((q) => q.trim()).filter(Boolean);
+  const sql = await db();
+
+  const [existing] = await sql<{ slug: string }[]>`
+    select slug from recruitment_positions where slug = ${slug} limit 1
+  `;
+  if (existing) {
+    return { ok: false, error: "A position with this URL slug already exists." };
+  }
+
+  const [maxRow] = await sql<{ max_order: number | null }[]>`
+    select max(sort_order)::int as max_order from recruitment_positions
+  `;
+  const sortOrder = (maxRow?.max_order ?? 0) + 1;
+
+  await sql`
+    insert into recruitment_positions (
+      id, slug, title, department, reports_to, short_description, summary,
+      responsibilities, qualifications, deadline, status, published, sort_order
+    ) values (
+      ${slug}, ${slug}, ${title}, ${department}, ${input.reports_to.trim()},
+      ${shortDescription}, ${summary},
+      ${JSON.stringify(responsibilities)}::jsonb,
+      ${JSON.stringify(qualifications)}::jsonb,
+      ${deadline}, ${input.status === "closed" ? "closed" : "open"}, ${Boolean(input.published)}, ${sortOrder}
+    )
+  `;
+  await logAdmin(admin, "Created recruitment position", slug, title);
+  return { ok: true, id: slug, slug, message: "Position created." };
+}
+
+export async function updateRecruitmentPosition(
+  slug: string,
+  input: PositionInput,
+): Promise<Result> {
+  const admin = await requireAdmin();
+  const title = input.title.trim();
+  const department = input.department.trim();
+  const shortDescription = input.short_description.trim();
+  const summary = input.summary.trim();
+  const deadline = input.deadline.trim();
+
+  if (!title || !department || !shortDescription || !summary || !deadline) {
+    return { ok: false, error: "Title, department, summary, short description, and deadline are required." };
+  }
+
+  const responsibilities = input.responsibilities.map((r) => r.trim()).filter(Boolean);
+  const qualifications = input.qualifications.map((q) => q.trim()).filter(Boolean);
+  const sql = await db();
+
+  const [updated] = await sql<{ slug: string }[]>`
+    update recruitment_positions
+    set title = ${title},
+        department = ${department},
+        reports_to = ${input.reports_to.trim()},
+        short_description = ${shortDescription},
+        summary = ${summary},
+        responsibilities = ${JSON.stringify(responsibilities)}::jsonb,
+        qualifications = ${JSON.stringify(qualifications)}::jsonb,
+        deadline = ${deadline},
+        status = ${input.status === "closed" ? "closed" : "open"},
+        published = ${Boolean(input.published)},
+        updated_at = now()
+    where slug = ${slug}
+    returning slug
+  `;
+  if (!updated) return { ok: false, error: "Position not found." };
+  await logAdmin(admin, "Updated recruitment position", slug, title);
+  return { ok: true, message: "Position updated." };
 }

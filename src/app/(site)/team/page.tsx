@@ -35,7 +35,19 @@ export default function TeamPage() {
       </section>
 
       <section className="bg-parchment py-16 md:py-24">
-        <div className="mx-auto max-w-5xl px-4">
+        <div className="mx-auto grid max-w-5xl gap-8 px-4">
+          <div className="on-dark rounded-[2rem] bg-teal p-8 text-parchment sm:p-12">
+            <h2 className={h2}>Join the team</h2>
+            <p className="mt-4 max-w-2xl text-[1.0625rem] leading-relaxed text-parchment/85">
+              Seven seats at the frontier.<br></br>
+              Help bring At the Frontier: Knowledge Production from Africa to life in 2027.<br></br>
+              Pick a door and walk through.
+            </p>
+            <ButtonLink href="/recruitment" variant="highlight" className="mt-7 pr-3">
+              Apply to join <ArrowBadge tone="dark" />
+            </ButtonLink>
+          </div>
+
           <div className="on-dark rounded-[2rem] bg-teal p-8 text-parchment sm:p-12">
             <h2 className={h2}>Join us as a volunteer</h2>
             <p className="mt-4 max-w-2xl text-[1.0625rem] leading-relaxed text-parchment/85">

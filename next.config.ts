@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["192.168.0.5"],
   // The sponsor presentation is a self-contained page in public/, sent to funders by email.
   // It lives at /sponsor-deck and is kept out of search results.
   async rewrites() {

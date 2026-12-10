@@ -8,10 +8,12 @@ import {
   resendUploadLink, saveReview, screenPaper, sendWorkflowMessage, signOut, type ReviewInput,
 } from "@/app/admin/actions";
 import { ActivityIcon, CheckIcon, DownloadIcon, HandIcon, LogOutIcon, MailIcon, PaperIcon, ReviewIcon, SearchIcon, TicketIcon } from "@/components/admin/icons";
+import { PositionsPane, RecruitmentApplicationPane } from "@/components/admin/recruitment-panes";
 import { btn, control } from "@/components/admin/styles";
 import type { Workspace as Data } from "@/lib/admin/data";
+import { isDiscontinuedPosition } from "@/lib/recruitment/positions";
 import {
-  DECISIONS, MESSAGE_KINDS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES,
+  DECISIONS, MESSAGE_KINDS, RECOMMENDATIONS, RECRUITMENT_STATUSES, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES,
 } from "@/lib/admin/statuses";
 import { CAPACITIES, FORMATS, TICKETS, TRACKS } from "@/lib/content";
 import { roleName } from "@/lib/volunteers";
@@ -26,21 +28,24 @@ type Paper = Data["papers"][number];
 type Ticket = Data["tickets"][number];
 type Volunteer = Data["volunteers"][number];
 type Review = Paper["reviews"][number];
-type Section = "papers" | "reviewers" | "tickets" | "volunteers" | "interest" | "activity";
+type Section = "papers" | "reviewers" | "tickets" | "recruitment" | "positions" | "volunteers" | "interest" | "activity";
 
-const SECTIONS: { id: Section; label: string; icon: typeof PaperIcon }[] = [
-  { id: "papers", label: "Papers", icon: PaperIcon },
-  { id: "reviewers", label: "Reviewers", icon: ReviewIcon },
-  { id: "tickets", label: "Tickets", icon: TicketIcon },
+const SECTIONS: { id: Section; label: string; icon: typeof PaperIcon; superOnly?: boolean }[] = [
+  { id: "papers", label: "Papers", icon: PaperIcon, superOnly: true },
+  { id: "reviewers", label: "Reviewers", icon: ReviewIcon, superOnly: true },
+  { id: "tickets", label: "Tickets", icon: TicketIcon, superOnly: true },
+  { id: "recruitment", label: "Recruitment", icon: HandIcon },
+  { id: "positions", label: "Positions", icon: PaperIcon },
   { id: "volunteers", label: "Volunteers", icon: HandIcon },
-  { id: "interest", label: "Interest list", icon: MailIcon },
+  { id: "interest", label: "Interest list", icon: MailIcon, superOnly: true },
   { id: "activity", label: "Activity", icon: ActivityIcon },
 ];
 
 const DOTS: Record<string, string> = {
-  received: "#a1a1aa", under_review: "#2e90fa", revision: "#f79009", accepted: "#12b76a", declined: "#f04438",
+  received: "#a1a1aa", under_review: "#2e90fa", revision: "#f79009", shortlisted: "#7a5af8", interview: "#f79009", accepted: "#12b76a", declined: "#f04438", rejected: "#f04438",
   conflict: "#f04438", completed: "#12b76a", ongoing: "#2e90fa",
   reserved: "#a1a1aa", pending: "#f79009", paid: "#12b76a", cancelled: "#f04438",
+  open: "#12b76a", closed: "#a1a1aa",
 };
 
 const TZ = "Africa/Lagos";
@@ -151,6 +156,33 @@ function rowsFor(section: Section, d: Data): Row[] {
         id: v.reference, top: `${roleName(v.role, v.custom_role)}, ${v.location}`, title: v.name, status: v.status, statusText: label(VOLUNTEER_STATUSES, v.status),
         when: v.created_at, tag: v.cv_pathname ? "CV" : undefined, search: `${v.reference} ${v.name} ${v.email} ${v.location}`,
       }));
+    case "recruitment":
+      return d.recruitment.map((a) => {
+        const roleTitle = d.positions.find((p) => p.slug === a.position_slug)?.title ?? a.position_slug;
+        const discontinued = isDiscontinuedPosition(a.position_slug);
+        return {
+          id: a.reference,
+          top: `${roleTitle}${discontinued ? " (Discontinued)" : ""}`,
+          title: a.full_name,
+          status: a.status,
+          statusText: label(RECRUITMENT_STATUSES, a.status),
+          when: a.created_at,
+          tag: a.cv_url ? "CV" : undefined,
+          search: `${a.reference} ${a.full_name} ${a.email} ${roleTitle} ${a.city_state}`,
+        };
+      });
+    case "positions":
+      return d.positions
+        .filter((p) => !isDiscontinuedPosition(p.slug))
+        .map((p) => ({
+          id: p.slug,
+          top: p.department,
+          title: p.title,
+          status: p.status,
+          statusText: `${p.status === "open" ? "Open" : "Closed"}${p.published ? "" : " (Draft)"} · ${p.application_count} apps`,
+          when: p.updated_at,
+          search: `${p.slug} ${p.title} ${p.department}`,
+        }));
     case "interest":
       return d.interest.map((i) => ({ id: i.email, top: "Interest list", title: i.email, when: i.created_at, search: i.email }));
     case "activity":
@@ -159,16 +191,35 @@ function rowsFor(section: Section, d: Data): Row[] {
 }
 
 const FILTERS: Partial<Record<Section, readonly { id: string; label: string }[]>> = {
-  papers: [...SUBMISSION_STATUSES, ...WORKFLOW_FILTERS], reviewers: [{ id: "f:conflict", label: "Conflict declared" }], tickets: TICKET_FILTERS, volunteers: VOLUNTEER_STATUSES,
+  papers: [...SUBMISSION_STATUSES, ...WORKFLOW_FILTERS],
+  reviewers: [{ id: "f:conflict", label: "Conflict declared" }],
+  tickets: TICKET_FILTERS,
+  volunteers: VOLUNTEER_STATUSES,
+  recruitment: RECRUITMENT_STATUSES,
+  positions: [
+    { id: "open", label: "Open" },
+    { id: "closed", label: "Closed" },
+  ],
 };
 
 export function Workspace({ data, email, uploadsOn, initial }: { data: Data; email: string; uploadsOn: boolean; initial: { s?: string; id?: string } }) {
   const router = useRouter();
   const [d, setD] = useState(data);
-  const [section, setSection] = useState<Section>(SECTIONS.some((s) => s.id === initial.s) ? (initial.s as Section) : "papers");
-  const [selected, setSelected] = useState<Record<string, string | undefined>>({ [initial.s ?? "papers"]: initial.id });
+  const visibleSections = useMemo(
+    () => SECTIONS.filter((s) => !s.superOnly || d.role === "super_admin"),
+    [d.role],
+  );
+  const defaultSection = visibleSections[0]?.id ?? "recruitment";
+  const [section, setSection] = useState<Section>(
+    visibleSections.some((s) => s.id === initial.s) ? (initial.s as Section) : defaultSection,
+  );
+  const [selected, setSelected] = useState<Record<string, string | undefined>>({
+    [visibleSections.some((s) => s.id === initial.s) ? (initial.s as string) : defaultSection]: initial.id,
+  });
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [creatingPosition, setCreatingPosition] = useState(false);
   const [mobileDetail, setMobileDetail] = useState(Boolean(initial.id));
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [refreshing, startRefresh] = useTransition();
@@ -204,12 +255,16 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     const term = q.trim().toLowerCase();
     return rowsFor(section, d).filter((r) => {
       if (term && !r.search.toLowerCase().includes(term)) return false;
+      if (section === "recruitment" && roleFilter) {
+        const app = d.recruitment.find((a) => a.reference === r.id);
+        if (app?.position_slug !== roleFilter) return false;
+      }
       if (!filter) return true;
       if (filter === "checked-in") return r.statusText === "Checked in";
       if (filter.startsWith("f:")) return r.flags?.includes(filter) ?? false;
       return r.status === filter;
     });
-  }, [d, section, q, filter]);
+  }, [d, section, q, filter, roleFilter]);
 
   const currentId = selected[section] && rows.some((r) => r.id === selected[section]) ? selected[section] : rows[0]?.id;
 
@@ -221,13 +276,16 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
   }, [section, currentId]);
 
   const pick = (id: string) => {
+    setCreatingPosition(false);
     setSelected((s) => ({ ...s, [section]: id }));
     setMobileDetail(true);
   };
   const go = (s: Section) => {
     setSection(s);
+    setCreatingPosition(false);
     setQ("");
     setFilter("");
+    setRoleFilter("");
     setMobileDetail(false);
   };
 
@@ -299,10 +357,16 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
   }, [d]);
 
   const counts: Record<Section, number> = {
-    papers: d.papers.length, reviewers: reviewers.length, tickets: d.tickets.filter((t) => t.status !== "cancelled").length,
-    volunteers: d.volunteers.length, interest: d.interest.length, activity: 0,
+    papers: d.papers.length,
+    reviewers: reviewers.length,
+    tickets: d.tickets.filter((t) => t.status !== "cancelled").length,
+    recruitment: d.recruitment.length,
+    positions: d.positions.filter((p) => !isDiscontinuedPosition(p.slug) && p.status === "open").length,
+    volunteers: d.volunteers.length,
+    interest: d.interest.length,
+    activity: 0,
   };
-  const current = SECTIONS.find((s) => s.id === section)!;
+  const current = visibleSections.find((s) => s.id === section) ?? visibleSections[0]!;
   const wide = section === "activity" || section === "interest";
 
   return (
@@ -310,7 +374,7 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
       {/* Rail: down the side on a computer, along the bottom on a phone. */}
       <nav aria-label="Admin" className="order-last flex shrink-0 justify-around border-t border-ws-line bg-ws-bg pb-[env(safe-area-inset-bottom)] md:order-first md:w-[4.5rem] md:flex-col md:justify-start md:gap-1 md:border-t-0 md:border-r md:px-2 md:py-3">
         <span className="mb-3 hidden size-10 place-items-center self-center rounded-lg bg-ws-accent text-xs font-semibold text-white md:grid" aria-hidden="true">RC</span>
-        {SECTIONS.map(({ id, label: name, icon: Icon }) => {
+        {visibleSections.map(({ id, label: name, icon: Icon }) => {
           const active = id === section;
           return (
             <button
@@ -327,10 +391,12 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             </button>
           );
         })}
-        <Link href="/admin/door" title="Door check-in" className="hidden min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-ws-muted hover:bg-ws-subtle hover:text-ws-text md:mt-auto md:flex">
-          <CheckIcon className="size-5" /><span>Door</span>
-        </Link>
-        <form action={signOut} className="hidden md:block">
+        {d.role === "super_admin" && (
+          <Link href="/admin/door" title="Door check-in" className="hidden min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-ws-muted hover:bg-ws-subtle hover:text-ws-text md:mt-auto md:flex">
+            <CheckIcon className="size-5" /><span>Door</span>
+          </Link>
+        )}
+        <form action={signOut} className={`hidden md:block ${d.role !== "super_admin" ? "md:mt-auto" : ""}`}>
           <button title={`Sign out ${email}`} className="flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-ws-muted hover:bg-ws-subtle hover:text-ws-text">
             <LogOutIcon className="size-5" /><span>Sign out</span>
           </button>
@@ -346,9 +412,26 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             </h1>
             <div className="flex items-center gap-1">
               {section === "tickets" && <Link href="/admin/door" className={btn("ghost", "h-8 px-2 text-xs md:hidden")}>Door</Link>}
+              {section === "positions" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreatingPosition(true);
+                    setMobileDetail(true);
+                  }}
+                  className={btn("primary", "h-8 px-2.5 text-xs")}
+                >
+                  + New
+                </button>
+              )}
               <button onClick={refresh} className={btn("ghost", "h-8 px-2 text-xs")} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh"}</button>
-              {section !== "activity" && (
-                <a href={`/admin/export/${section === "reviewers" ? "reviews" : section}`} className={btn("ghost", "h-8 px-2 text-xs")} title="Export CSV" download>
+              {section !== "activity" && section !== "positions" && (
+                <a
+                  href={`/admin/export/${section === "reviewers" ? "reviews" : section}${section === "recruitment" && roleFilter ? `?role=${encodeURIComponent(roleFilter)}` : ""}`}
+                  className={btn("ghost", "h-8 px-2 text-xs")}
+                  title="Export CSV"
+                  download
+                >
                   <DownloadIcon /> <span className="sr-only sm:not-sr-only">CSV</span>
                 </a>
               )}
@@ -373,6 +456,33 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
               <input ref={search} id="ws-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search   /"
                 className="h-9 w-full rounded-md border border-ws-line bg-ws-bg pr-2 pl-8 text-[15px] outline-none focus:border-ws-accent focus:bg-ws-panel sm:text-sm" />
             </div>
+            {section === "recruitment" && (
+              <>
+                <label htmlFor="ws-role-filter" className="sr-only">Role</label>
+                <select
+                  id="ws-role-filter"
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className="h-9 max-w-[9.5rem] rounded-md border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm"
+                >
+                  <option value="">All roles</option>
+                  {d.positions
+                    .filter((p) => !isDiscontinuedPosition(p.slug))
+                    .map((p) => (
+                      <option key={p.slug} value={p.slug}>{p.title}</option>
+                    ))}
+                  {d.positions.some((p) => isDiscontinuedPosition(p.slug) && p.application_count > 0) && (
+                    <optgroup label="Discontinued (Historical)">
+                      {d.positions
+                        .filter((p) => isDiscontinuedPosition(p.slug) && p.application_count > 0)
+                        .map((p) => (
+                          <option key={p.slug} value={p.slug}>{p.title} (Discontinued)</option>
+                        ))}
+                    </optgroup>
+                  )}
+                </select>
+              </>
+            )}
             {FILTERS[section] && (
               <>
                 <label htmlFor="ws-filter" className="sr-only">Status</label>
@@ -434,6 +544,34 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             change={(id, c, patch) => update("tickets", id, patch, () => changeTicket(id, c))} />}
           {section === "volunteers" && <VolunteerPane key={currentId} v={d.volunteers.find((x) => x.reference === currentId)} back={() => setMobileDetail(false)}
             decide={(id, status) => update("volunteers", id, { status }, () => decideVolunteer(id, status))} />}
+          {section === "recruitment" && (
+            <RecruitmentApplicationPane
+              key={currentId}
+              app={d.recruitment.find((x) => x.reference === currentId)}
+              positions={d.positions}
+              back={() => setMobileDetail(false)}
+              onUpdated={(ref, patch) =>
+                setD((cur) => ({
+                  ...cur,
+                  recruitment: cur.recruitment.map((r) =>
+                    r.reference === ref ? { ...r, ...patch } : r,
+                  ),
+                }))
+              }
+              say={say}
+            />
+          )}
+          {section === "positions" && (
+            <PositionsPane
+              key={creatingPosition ? "new" : currentId}
+              position={d.positions.find((x) => x.slug === currentId)}
+              creating={creatingPosition}
+              back={() => setMobileDetail(false)}
+              onCancelCreate={() => setCreatingPosition(false)}
+              onSaved={refresh}
+              say={say}
+            />
+          )}
         </main>
       )}
 

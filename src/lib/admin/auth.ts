@@ -22,6 +22,15 @@ const LINKS_PER_WINDOW = 5; // per address per LINK_MINUTES, so the form cannot 
 
 export const adminEnabled = hasDatabase;
 
+export type AdminRole = "super_admin" | "recruitment";
+
+export interface AdminSession {
+  email: string;
+  role: AdminRole;
+}
+
+const DEFAULT_RECRUITMENT_ADMIN = "juwon@mikaelsoninitiative.org";
+
 export function adminEmails() {
   const list = (process.env.ADMIN_EMAILS ?? "")
     .split(",")
@@ -30,7 +39,22 @@ export function adminEmails() {
   return list.length ? list : [CONFERENCE.email.toLowerCase()];
 }
 
-const isAdminEmail = (email: string) => adminEmails().includes(email.toLowerCase());
+export function recruitmentAdminEmails() {
+  const list = (process.env.RECRUITMENT_ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.length ? list : [DEFAULT_RECRUITMENT_ADMIN];
+}
+
+export function roleForEmail(email: string): AdminRole | null {
+  const lower = email.trim().toLowerCase();
+  if (adminEmails().includes(lower)) return "super_admin";
+  if (recruitmentAdminEmails().includes(lower)) return "recruitment";
+  return null;
+}
+
+const isAdminEmail = (email: string) => roleForEmail(email) !== null;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const token = () => randomBytes(32).toString("base64url");
 
@@ -81,21 +105,35 @@ export async function redeemSignInLink(secret: string) {
 }
 
 /** The signed-in admin's email, or null. Also checks the address is still on the list. */
-export const getAdmin = cache(async (): Promise<string | null> => {
+export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   // The cookie is read first, always, so every admin page renders per request and is never built as static.
   const id = (await cookies()).get(COOKIE)?.value;
   if (!id || !hasDatabase()) return null;
   const sql = await db();
   const [row] = await sql<{ email: string }[]>`
     select email from admin_sessions where id_hash = ${hash(id)} and expires_at > now()`;
-  return row && isAdminEmail(row.email) ? row.email : null;
+  if (!row) return null;
+  const role = roleForEmail(row.email);
+  return role ? { email: row.email, role } : null;
 });
 
+export const getAdmin = cache(async (): Promise<string | null> => {
+  return (await getAdminSession())?.email ?? null;
+});
+
+/** For admin pages and actions: the admin session, or a redirect to sign in / allowed section. */
+export async function requireAdminSession(requiredRole?: AdminRole): Promise<AdminSession> {
+  const session = await getAdminSession();
+  if (!session) redirect("/admin/sign-in");
+  if (requiredRole === "super_admin" && session.role !== "super_admin") {
+    redirect("/admin?s=recruitment");
+  }
+  return session;
+}
+
 /** For admin pages and actions: the admin's email, or a redirect to sign in. */
-export async function requireAdmin() {
-  const email = await getAdmin();
-  if (!email) redirect("/admin/sign-in");
-  return email;
+export async function requireAdmin(requiredRole?: AdminRole) {
+  return (await requireAdminSession(requiredRole)).email;
 }
 
 export async function endSession() {

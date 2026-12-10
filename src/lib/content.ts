@@ -8,6 +8,7 @@ export const CONFERENCE = {
   theme: "At the Frontier: Knowledge Production from Africa",
   host: "Mikaelson Institute for African Studies",
   email: "institute@mikaelsoninitiative.org",
+  assistantDirectorEmail: "juwon@mikaelsoninitiative.org",
   instituteUrl: "https://institute.mikaelsoninitiative.org/",
   siteUrl: "https://conference.mikaelsongroup.com",
   abstractWordLimit: 300,

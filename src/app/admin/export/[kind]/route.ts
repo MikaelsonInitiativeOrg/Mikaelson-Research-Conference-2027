@@ -1,7 +1,23 @@
-import { getAdmin, logAdmin } from "@/lib/admin/auth";
+import { getAdminSession, logAdmin } from "@/lib/admin/auth";
 import {
-  MESSAGE_KINDS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_STATUSES, VOLUNTEER_STATUSES,
-  listInterest, listMessages, listReviews, listSubmissions, listTickets, listVolunteers, statusLabel, type Review,
+  MESSAGE_KINDS,
+  RECOMMENDATIONS,
+  RECRUITMENT_STATUSES,
+  REVIEW_SLOTS,
+  REVIEW_STATUSES,
+  SCREENING,
+  SUBMISSION_STATUSES,
+  TICKET_STATUSES,
+  VOLUNTEER_STATUSES,
+  listInterest,
+  listMessages,
+  listRecruitmentApplications,
+  listReviews,
+  listSubmissions,
+  listTickets,
+  listVolunteers,
+  statusLabel,
+  type Review,
 } from "@/lib/admin/data";
 import { roleName } from "@/lib/volunteers";
 import { CAPACITIES, FORMATS, TICKETS, TRACKS } from "@/lib/content";
@@ -29,12 +45,26 @@ const csv = (head: string[], rows: unknown[][]) =>
   "﻿" + [head, ...rows].map((r) => r.map(cellValue).join(",")).join("\r\n") + "\r\n";
 
 export async function GET(request: Request, { params }: RouteContext<"/admin/export/[kind]">) {
-  const admin = await getAdmin();
-  if (!admin) return new Response("Sign in to the admin first.", { status: 401 });
+  const session = await getAdminSession();
+  if (!session) return new Response("Sign in to the admin first.", { status: 401 });
 
   const { kind } = await params;
+  if (
+    session.role !== "super_admin" &&
+    kind !== "recruitment" &&
+    kind !== "volunteers"
+  ) {
+    return new Response("You do not have permission to export this section.", { status: 403 });
+  }
+
+  const admin = session.email;
   const search = new URL(request.url).searchParams;
-  const filters = { q: search.get("q") ?? undefined, status: search.get("status") ?? undefined, all: true };
+  const filters = {
+    q: search.get("q") ?? undefined,
+    status: search.get("status") ?? undefined,
+    roleSlug: search.get("role") ?? undefined,
+    all: true,
+  };
   let body: string;
 
   if (kind === "papers") {
@@ -89,6 +119,50 @@ export async function GET(request: Request, { params }: RouteContext<"/admin/exp
       rows.map((v) => [
         v.reference, iso(v.created_at), statusLabel(VOLUNTEER_STATUSES, v.status), v.name, v.email, v.phone, v.location, roleName(v.role, v.custom_role),
         v.availability, v.hours_per_week, v.volunteered_before ? "Yes" : "No", v.linkedin, v.experience, v.motivation, v.cv_filename ?? "",
+      ]),
+    );
+  } else if (kind === "recruitment") {
+    const { rows } = await listRecruitmentApplications(filters);
+    body = csv(
+      [
+        "Reference",
+        "Applied",
+        "Status",
+        "Full Name",
+        "Email",
+        "City & State",
+        "Profession",
+        "Primary Role",
+        "Second Choice",
+        "Weekly Hours",
+        "LinkedIn / Portfolio",
+        "Tools",
+        "Relevant Experience",
+        "Deadline Example",
+        "CV / Portfolio File",
+        "Decision Note",
+        "Decided By",
+        "Decided At",
+      ],
+      rows.map((a) => [
+        a.reference,
+        iso(a.created_at),
+        statusLabel(RECRUITMENT_STATUSES, a.status),
+        a.full_name,
+        a.email,
+        a.city_state,
+        a.profession,
+        a.position_slug,
+        a.second_choice_slug,
+        a.weekly_hours,
+        a.portfolio_url,
+        Array.isArray(a.tools) ? a.tools.join("; ") : "",
+        a.relevant_experience,
+        a.deadline_example,
+        a.cv_filename,
+        a.decision_note,
+        a.decided_by ?? "",
+        iso(a.decided_at),
       ]),
     );
   } else if (kind === "interest") {
