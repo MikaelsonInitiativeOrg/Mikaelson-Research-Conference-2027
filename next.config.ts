@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/partners", destination: "/sponsors", permanent: true },
+      // Recruitment has closed; old links and shared posts land on the volunteer page instead.
+      { source: "/recruitment", destination: "/volunteer", permanent: false },
+      { source: "/recruitment/:path*", destination: "/volunteer", permanent: false },
       // The admin's old one-page-per-record addresses now open the same record in the workspace.
       ...["papers", "tickets", "volunteers", "interest", "activity"].flatMap((s) => [
         { source: `/admin/${s}`, destination: `/admin?s=${s}`, permanent: false },
