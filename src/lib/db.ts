@@ -245,7 +245,7 @@ const SCHEMA = `
 `;
 
 const SCHEMA_VERSION = createHash("sha256")
-  .update(`${SCHEMA}\n${DISCONTINUED_POSITION_SLUGS.join(",")}`)
+  .update(`${SCHEMA}\n${DISCONTINUED_POSITION_SLUGS.join(",")}\njsonb-array-fix-v1`)
   .digest("hex")
   .slice(0, 16);
 
@@ -258,11 +258,24 @@ async function seedPositions(sql: postgres.Sql) {
       ) values (
         ${pos.slug}, ${pos.slug}, ${pos.title}, ${pos.department}, ${pos.reportsTo},
         ${pos.shortDescription}, ${pos.summary},
-        ${JSON.stringify(pos.responsibilities)}::jsonb,
-        ${JSON.stringify(pos.qualifications)}::jsonb,
+        ${sql.json(pos.responsibilities)},
+        ${sql.json(pos.qualifications)},
         ${pos.deadline}, ${pos.status}, ${pos.published}, ${pos.sortOrder}
       )
-      on conflict (slug) do update set sort_order = excluded.sort_order
+      on conflict (slug) do update set
+        sort_order = excluded.sort_order,
+        responsibilities = case
+          when jsonb_typeof(recruitment_positions.responsibilities) <> 'array'
+            or jsonb_array_length(recruitment_positions.responsibilities) = 0
+          then excluded.responsibilities
+          else recruitment_positions.responsibilities
+        end,
+        qualifications = case
+          when jsonb_typeof(recruitment_positions.qualifications) <> 'array'
+            or jsonb_array_length(recruitment_positions.qualifications) = 0
+          then excluded.qualifications
+          else recruitment_positions.qualifications
+        end
     `;
   }
 

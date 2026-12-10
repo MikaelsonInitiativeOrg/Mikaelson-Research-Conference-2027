@@ -27,6 +27,19 @@ export interface RecruitmentPositionRow {
   application_count?: number;
 }
 
+function parseStringArray(value: unknown): string[] {
+  let current: unknown = value;
+  for (let i = 0; i < 2 && typeof current === "string"; i += 1) {
+    try {
+      current = JSON.parse(current);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(current)) return [];
+  return current.map((item) => String(item).trim()).filter(Boolean);
+}
+
 function mapPositionRow(row: RecruitmentPositionRow): RecruitmentPosition {
   return {
     id: row.id,
@@ -36,8 +49,8 @@ function mapPositionRow(row: RecruitmentPositionRow): RecruitmentPosition {
     reportsTo: row.reports_to,
     shortDescription: row.short_description,
     summary: row.summary,
-    responsibilities: Array.isArray(row.responsibilities) ? row.responsibilities : [],
-    qualifications: Array.isArray(row.qualifications) ? row.qualifications : [],
+    responsibilities: parseStringArray(row.responsibilities),
+    qualifications: parseStringArray(row.qualifications),
     deadline: row.deadline,
     status: row.status === "closed" ? "closed" : "open",
     published: Boolean(row.published),
