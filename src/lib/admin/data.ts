@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { requireAdmin, requireAdminSession } from "@/lib/admin/auth";
+import { adminEmails, recruitmentAdminEmails, requireAdmin, requireAdminSession, type AdminRole } from "@/lib/admin/auth";
 
 /**
  * Everything the admin area reads. Each function checks the session first, so no page or export
@@ -218,4 +218,27 @@ export async function loadDoor() {
   const sql = await db();
   const rows = await sql<Ticket[]>`select * from tickets order by name limit ${WORKSPACE_LIMIT}`;
   return plain(rows.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount) })));
+}
+
+export type TeamMember = { email: string; role: AdminRole; added_by: string; created_at: string | null; fixed: boolean };
+
+/** Everyone who can sign in: owners from the environment first (they cannot be changed here), then people added in the admin. */
+export async function loadTeam(): Promise<{ me: string; members: TeamMember[] }> {
+  const me = await requireAdmin("super_admin");
+  const sql = await db();
+  const rows = await sql<{ email: string; role: AdminRole; added_by: string; created_at: Date }[]>`
+    select email, role, added_by, created_at from admin_users order by created_at`;
+  const owners = adminEmails();
+  const volunteerFixed = recruitmentAdminEmails().filter((e) => !owners.includes(e));
+  const fixed: TeamMember[] = [
+    ...owners.map((email) => ({ email, role: "super_admin" as const, added_by: "", created_at: null, fixed: true })),
+    ...volunteerFixed.map((email) => ({ email, role: "recruitment" as const, added_by: "", created_at: null, fixed: true })),
+  ];
+  const ownerSet = new Set(owners);
+  const added = rows
+    .filter((r) => !ownerSet.has(r.email))
+    .map((r) => ({ email: r.email, role: r.role, added_by: r.added_by, created_at: r.created_at.toISOString(), fixed: false }));
+  // An address in RECRUITMENT_ADMIN_EMAILS that was also added here shows once, as the added row.
+  const addedSet = new Set(added.map((r) => r.email));
+  return { me, members: [...fixed.filter((m) => !addedSet.has(m.email)), ...added] };
 }

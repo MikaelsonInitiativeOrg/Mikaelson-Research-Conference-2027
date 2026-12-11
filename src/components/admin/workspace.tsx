@@ -7,9 +7,10 @@ import {
   assignTrack, changeTicket, decidePaper, decideVolunteer, markRevisionReceived, recommendPaper, removeReview, requestRevision,
   resendUploadLink, saveReview, screenPaper, sendWorkflowMessage, signOut, type ReviewInput,
 } from "@/app/admin/actions";
-import { ActivityIcon, CheckIcon, DownloadIcon, HandIcon, HomeIcon, LogOutIcon, MailIcon, PaperIcon, ReviewIcon, SearchIcon, TicketIcon } from "@/components/admin/icons";
+import { ActivityIcon, CheckIcon, DownloadIcon, HandIcon, HomeIcon, KeyIcon, LogOutIcon, MailIcon, PaperIcon, ReviewIcon, SearchIcon, TicketIcon } from "@/components/admin/icons";
 import { Overview, stageOf, type Scope } from "@/components/admin/overview";
 import { btn, control } from "@/components/admin/styles";
+import { WsSelect } from "@/components/admin/ws-select";
 import type { Workspace as Data } from "@/lib/admin/data";
 import {
   DECISIONS, MESSAGE_KINDS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES,
@@ -380,6 +381,11 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             <CheckIcon className="size-5" /><span>Door</span>
           </Link>
         )}
+        {d.role === "super_admin" && (
+          <Link href="/admin/team" title="Team access" className="hidden min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-ws-muted hover:bg-ws-subtle hover:text-ws-text md:flex">
+            <KeyIcon className="size-5" /><span>Team</span>
+          </Link>
+        )}
         <form action={signOut} className={`hidden md:block ${d.role !== "super_admin" ? "md:mt-auto" : ""}`}>
           <button title={`Sign out ${email}`} className="flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-lg text-[10px] font-medium text-ws-muted hover:bg-ws-subtle hover:text-ws-text">
             <LogOutIcon className="size-5" /><span>Sign out</span>
@@ -446,10 +452,10 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
             {FILTERS[section] && (
               <>
                 <label htmlFor="ws-filter" className="sr-only">Status</label>
-                <select id="ws-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-9 w-36 shrink-0 rounded-md border border-ws-line bg-ws-bg px-2 text-[15px] outline-none focus:border-ws-accent sm:text-sm">
+                <WsSelect id="ws-filter" wrapClassName="w-[7.5rem] shrink-0 sm:w-40" value={filter} onChange={(e) => setFilter(e.target.value)}>
                   <option value="">All</option>
                   {FILTERS[section]!.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                </select>
+                </WsSelect>
               </>
             )}
           </div>
@@ -716,10 +722,10 @@ function TrackStage({ p, save }: { p: Paper; save: Save }) {
   return (
     <Stage n={2} title="Track" done={p.screening === "eligible"}>
       <label htmlFor={id} className="text-xs text-ws-muted">Assigned track</label>
-      <select id={id} className={control} value={p.assigned_track ?? p.track}
+      <WsSelect id={id} value={p.assigned_track ?? p.track}
         onChange={(e) => { const t = e.target.value; save(p.reference, { assigned_track: t === p.track ? null : t }, () => assignTrack(p.reference, t)); }}>
         {TRACKS.map((t) => <option key={t.id} value={t.id}>{t.title}{t.id === p.track ? " (author's choice)" : ""}</option>)}
-      </select>
+      </WsSelect>
       {p.assigned_track && <Note>Moved from {label(TRACKS, p.track)}, the author&apos;s choice.</Note>}
     </Stage>
   );
@@ -773,16 +779,16 @@ function ReviewSlot({ p, slot, title, review, save, known }: { p: Paper; slot: n
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="text-xs text-ws-muted" htmlFor={`${base}-status`}>Status</label>
-          <select id={`${base}-status`} className={control} value={f.status} onChange={(e) => set({ status: e.target.value })}>
+          <WsSelect id={`${base}-status`} value={f.status} onChange={(e) => set({ status: e.target.value })}>
             {REVIEW_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
+          </WsSelect>
         </div>
         <div>
           <label className="text-xs text-ws-muted" htmlFor={`${base}-rec`}>Recommendation</label>
-          <select id={`${base}-rec`} className={control} value={f.recommendation} onChange={(e) => set({ recommendation: e.target.value })}>
+          <WsSelect id={`${base}-rec`} value={f.recommendation} onChange={(e) => set({ recommendation: e.target.value })}>
             <option value="">None yet</option>
             {RECOMMENDATIONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-          </select>
+          </WsSelect>
         </div>
       </div>
       <label className="sr-only" htmlFor={`${base}-comments`}>Assessment</label>
@@ -820,10 +826,10 @@ function RecommendationStage({ p, save }: { p: Paper; save: Save }) {
         </ul>
       )}
       <label htmlFor={id} className="text-xs text-ws-muted">Consolidated recommendation to the Conference Director</label>
-      <select id={id} className={control} value={rec} onChange={(e) => setRec(e.target.value)}>
+      <WsSelect id={id} value={rec} onChange={(e) => setRec(e.target.value)}>
         <option value="">Not yet</option>
         {RECOMMENDATIONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-      </select>
+      </WsSelect>
       <label className="sr-only" htmlFor={`${id}-note`}>Recommendation note</label>
       <textarea id={`${id}-note`} className={area} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why, in a sentence or two" />
       {changed && <button className={btn("primary")} onClick={() => save(p.reference, { recommendation: rec, recommendation_note: note }, () => recommendPaper(p.reference, rec, note))}>{rec ? "Send to the Conference Director" : "Clear the recommendation"}</button>}

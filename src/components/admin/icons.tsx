@@ -51,3 +51,6 @@ export const ChevronIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="m5 12 5 5 9-10" /></Icon>
 );
+export const KeyIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><circle cx="8" cy="15" r="4" /><path d="m10.8 12.2 8.7-8.7M16 7l3 3M18.5 4.5l2 2" /></Icon>
+);

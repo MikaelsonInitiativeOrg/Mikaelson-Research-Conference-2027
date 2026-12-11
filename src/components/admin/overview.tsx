@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { Workspace as Data } from "@/lib/admin/data";
 import { VOLUNTEER_STATUSES } from "@/lib/admin/statuses";
 import { CAPACITIES, TRACKS, VOLUNTEER_ROLES } from "@/lib/content";
@@ -102,6 +103,7 @@ export function Overview({ d, open, openPaper, go }: { d: Data; open: (scope: Sc
           <p className="text-sm text-ws-muted">Research Conference 2027</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-[-0.02em]">Overview</h1>
         </div>
+        <Link href="/admin/team" className="text-sm text-ws-accent md:hidden">Team access</Link>
         <p className="text-sm text-ws-muted">{papers.length ? `Latest abstract ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Lagos" }).format(new Date(papers[0].created_at))}` : "No abstracts yet"}</p>
       </div>
 

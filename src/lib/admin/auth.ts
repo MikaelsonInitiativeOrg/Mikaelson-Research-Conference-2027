@@ -9,8 +9,9 @@ import { origin } from "@/lib/origin";
 import { isEmail } from "@/lib/store";
 
 /**
- * Admin sign-in by email link. Only the addresses in ADMIN_EMAILS (comma separated; the
- * Institute's address when unset) can sign in. A link works once and lasts 15 minutes; a session
+ * Admin sign-in by email link. Owners are the addresses in ADMIN_EMAILS (comma separated; the
+ * Institute's address when unset); owners add everyone else on the Team access page, which stores
+ * them in admin_users. Only those addresses can sign in. A link works once and lasts 15 minutes; a session
  * lasts 7 days. The database keeps only SHA-256 hashes of links and sessions, so a copy of the
  * database cannot be used to sign in. Signing out deletes the session.
  */
@@ -22,9 +23,13 @@ const LINKS_PER_WINDOW = 5; // per address per LINK_MINUTES, so the form cannot 
 
 export const adminEnabled = hasDatabase;
 
-// "recruitment" admins (RECRUITMENT_ADMIN_EMAILS) used to run team recruitment. Recruitment has closed,
-// so this role now sees only the Volunteers screen.
+// "super_admin" sees everything. "recruitment" admins used to run team recruitment; recruitment has
+// closed, so this role now sees only the Volunteers screen (shown as "Volunteers only").
 export type AdminRole = "super_admin" | "recruitment";
+export const ADMIN_ROLES: readonly { id: AdminRole; label: string; hint: string }[] = [
+  { id: "super_admin", label: "Full access", hint: "Papers, reviewers, tickets, volunteers, the interest list and Team access" },
+  { id: "recruitment", label: "Volunteers only", hint: "The Volunteers screen and its activity" },
+];
 
 export interface AdminSession {
   email: string;
@@ -49,14 +54,24 @@ export function recruitmentAdminEmails() {
   return list.length ? list : [DEFAULT_RECRUITMENT_ADMIN];
 }
 
-export function roleForEmail(email: string): AdminRole | null {
+/** Addresses set in the environment. They cannot be changed or removed from inside the admin. */
+export function fixedRole(email: string): AdminRole | null {
   const lower = email.trim().toLowerCase();
   if (adminEmails().includes(lower)) return "super_admin";
   if (recruitmentAdminEmails().includes(lower)) return "recruitment";
   return null;
 }
 
-const isAdminEmail = (email: string) => roleForEmail(email) !== null;
+export async function roleForEmail(email: string): Promise<AdminRole | null> {
+  const lower = email.trim().toLowerCase();
+  const fixed = fixedRole(lower);
+  if (fixed === "super_admin") return fixed;
+  const sql = await db();
+  const [row] = await sql<{ role: AdminRole }[]>`select role from admin_users where email = ${lower}`;
+  return row?.role ?? fixed;
+}
+
+const isAdminEmail = async (email: string) => (await roleForEmail(email)) !== null;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const token = () => randomBytes(32).toString("base64url");
 
@@ -67,7 +82,7 @@ const token = () => randomBytes(32).toString("base64url");
  */
 export async function sendSignInLink(email: string) {
   const address = email.trim().toLowerCase();
-  if (!isEmail(address) || !isAdminEmail(address)) return;
+  if (!isEmail(address) || !(await isAdminEmail(address))) return;
   const sql = await db();
   await sql`delete from admin_tokens where expires_at < now()`;
   const [{ count }] = await sql<{ count: number }[]>`
@@ -88,7 +103,7 @@ export async function redeemSignInLink(secret: string) {
   const sql = await db();
   const [row] = await sql<{ email: string }[]>`
     delete from admin_tokens where token_hash = ${hash(secret)} and expires_at > now() returning email`;
-  if (!row || !isAdminEmail(row.email)) return false;
+  if (!row || !(await isAdminEmail(row.email))) return false;
 
   const id = token();
   await sql`delete from admin_sessions where expires_at < now()`;
@@ -115,7 +130,7 @@ export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const [row] = await sql<{ email: string }[]>`
     select email from admin_sessions where id_hash = ${hash(id)} and expires_at > now()`;
   if (!row) return null;
-  const role = roleForEmail(row.email);
+  const role = await roleForEmail(row.email);
   return role ? { email: row.email, role } : null;
 });
 

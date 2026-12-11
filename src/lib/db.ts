@@ -155,6 +155,15 @@ const SCHEMA = `
     expires_at timestamptz not null
   );
 
+  -- People added to the admin from the Team access page. Addresses in ADMIN_EMAILS are owners and
+  -- are not stored here, so nobody can remove them from inside the admin.
+  create table if not exists admin_users (
+    email      text primary key,
+    role       text not null check (role in ('super_admin', 'recruitment')),
+    added_by   text not null default '',
+    created_at timestamptz not null default now()
+  );
+
   -- Every change made in the admin area: who did what, to which record, and when.
   create table if not exists admin_log (
     id         bigint generated always as identity primary key,

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { endSession, logAdmin, redeemSignInLink, requireAdmin, sendSignInLink } from "@/lib/admin/auth";
+import { ADMIN_ROLES, adminEmails, endSession, logAdmin, redeemSignInLink, requireAdmin, sendSignInLink, type AdminRole } from "@/lib/admin/auth";
 import {
   DECISIONS,
   RECOMMENDATIONS,
@@ -18,7 +18,8 @@ import {
 } from "@/lib/admin/data";
 import { TRACKS } from "@/lib/content";
 import { db } from "@/lib/db";
-import { decisionEmail, sendAll, uploadLinkEmail, workflowEmail, type WorkflowKind } from "@/lib/email";
+import { adminAddedEmail, decisionEmail, sendAll, uploadLinkEmail, workflowEmail, type WorkflowKind } from "@/lib/email";
+import { origin } from "@/lib/origin";
 import { blobEnabled, newUploadLink, revokeUploadLink } from "@/lib/papers";
 import { isEmail, logMessage } from "@/lib/store";
 
@@ -312,4 +313,53 @@ export async function changeTicket(reference: string, change: keyof typeof TICKE
   await logAdmin(admin, TICKET_CHANGES[change], reference);
   const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
   return { ok: true, status: row.status, checked_in_at: iso(row.checked_in_at), cancelled_at: iso(row.cancelled_at) };
+}
+
+// ── Team access ──
+
+const roleLabel = (role: AdminRole) => ADMIN_ROLES.find((r) => r.id === role)?.label ?? role;
+const isRole = (role: string): role is AdminRole => ADMIN_ROLES.some((r) => r.id === role);
+
+/** Lets someone sign in to the admin and emails them to say so. Only full-access admins can do this. */
+export async function addAdmin(emailInput: string, role: string): Promise<Result<{ email: string; role: AdminRole; added_by: string; created_at: string }>> {
+  const admin = await requireAdmin("super_admin");
+  const email = emailInput.trim().toLowerCase();
+  if (!isEmail(email)) return { ok: false, error: "Enter a full email address, like name@mikaelsoninitiative.org." };
+  if (!isRole(role)) return { ok: false, error: "Choose what they can see." };
+  if (adminEmails().includes(email)) return { ok: false, error: `${email} is an owner and already has full access.` };
+  const sql = await db();
+  const [row] = await sql<{ created_at: Date }[]>`
+    insert into admin_users (email, role, added_by) values (${email}, ${role}, ${admin})
+    on conflict (email) do nothing returning created_at`;
+  if (!row) return { ok: false, error: `${email} already has access. Change their access in the list instead.` };
+  await logAdmin(admin, `Gave admin access (${roleLabel(role)})`, email);
+  const href = `${await origin()}/admin/sign-in`;
+  after(() => sendAll([adminAddedEmail(email, admin, roleLabel(role), href)]).catch((e) => console.error("Admin invite email failed:", e)));
+  return { ok: true, message: `${email} can now sign in. We emailed them.`, email, role, added_by: admin, created_at: row.created_at.toISOString() };
+}
+
+export async function changeAdminRole(emailInput: string, role: string): Promise<Result<{ role: AdminRole }>> {
+  const admin = await requireAdmin("super_admin");
+  const email = emailInput.trim().toLowerCase();
+  if (!isRole(role)) return { ok: false, error: "Choose what they can see." };
+  if (email === admin) return { ok: false, error: "You cannot change your own access. Ask another full-access admin." };
+  const sql = await db();
+  const rows = await sql`update admin_users set role = ${role} where email = ${email} returning email`;
+  if (!rows.length) return { ok: false, error: "This person is set in the site settings and cannot be changed here." };
+  await logAdmin(admin, `Changed admin access to ${roleLabel(role)}`, email);
+  return { ok: true, message: `${email} now has ${roleLabel(role).toLowerCase()}.`, role };
+}
+
+/** Takes access away at once: their sign-in links and open sessions stop working. */
+export async function removeAdmin(emailInput: string): Promise<Result> {
+  const admin = await requireAdmin("super_admin");
+  const email = emailInput.trim().toLowerCase();
+  if (email === admin) return { ok: false, error: "You cannot remove yourself. Ask another full-access admin." };
+  const sql = await db();
+  const rows = await sql`delete from admin_users where email = ${email} returning email`;
+  if (!rows.length) return { ok: false, error: "This person is set in the site settings and cannot be removed here." };
+  await sql`delete from admin_sessions where email = ${email}`;
+  await sql`delete from admin_tokens where email = ${email}`;
+  await logAdmin(admin, "Removed admin access", email);
+  return { ok: true, message: `${email} can no longer sign in.` };
 }

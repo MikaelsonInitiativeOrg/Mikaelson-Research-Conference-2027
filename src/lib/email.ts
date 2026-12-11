@@ -439,6 +439,18 @@ export function signInEmail(to: string, href: string): Email {
   };
 }
 
+/** Sent when an owner adds someone on the Team access page. */
+export function adminAddedEmail(to: string, addedBy: string, access: string, href: string): Email {
+  return {
+    to,
+    subject: `You have been added to the ${CONFERENCE.shortName} admin`,
+    heading: "You can now sign in to the admin",
+    intro: `${addedBy} gave you ${access.toLowerCase()} to the conference admin.`,
+    action: { label: "Go to sign in", href },
+    body: ["Enter this email address on the sign-in page and we will email you a link. There is no password."],
+  };
+}
+
 /** Sent again from the admin when an author needs a fresh upload link. */
 export function uploadLinkEmail(s: Decided, uploadUrl: string): Email {
   return {
