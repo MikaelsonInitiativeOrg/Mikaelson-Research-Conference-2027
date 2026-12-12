@@ -2,8 +2,16 @@
 
 import { useEffect, useState } from "react";
 
+type Props = {
+  to: string;
+  /** When the conference is over. Between `to` and `end` the timer gives way to `live`, after `end` to `over`. */
+  end?: string | null;
+  live?: string;
+  over?: string;
+};
+
 /** Counts down to the opening day. Only rendered once a date is set in content.ts. */
-export function Countdown({ to }: { to: string }) {
+export function Countdown({ to, end, live, over }: Props) {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -23,6 +31,16 @@ export function Countdown({ to }: { to: string }) {
     { label: "minutes", value: Math.floor(left / 60_000) % 60 },
     { label: "seconds", value: Math.floor(left / 1000) % 60 },
   ];
+
+  // Once the conference opens, a row of zeros says nothing; say what is happening instead.
+  if (now !== null && left === 0 && live) {
+    const finished = end ? now >= new Date(end).getTime() : false;
+    return (
+      <p role="status" className="mx-auto max-w-xl font-display text-[2rem] leading-tight font-bold sm:text-[2.75rem]">
+        {finished && over ? over : live}
+      </p>
+    );
+  }
 
   return (
     <div role="timer" aria-label="Time until the conference opens" className="flex justify-center gap-3 sm:gap-5">

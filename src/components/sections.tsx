@@ -67,14 +67,25 @@ export function DatesPanel() {
       <Clover color="var(--lagoon)" className="absolute -bottom-12 -left-8 size-48 opacity-50" />
       <div className="relative text-center">
         {CONFERENCE.startDate ? (
-          <Countdown to={CONFERENCE.startDate} />
+          <Countdown
+            to={CONFERENCE.startDate}
+            end={CONFERENCE.endDate}
+            live="The conference is under way."
+            over={`The conference took place on ${CONFERENCE.dateLabel}. Thank you for coming.`}
+          />
         ) : (
           <p className="mx-auto max-w-xl font-display text-[2rem] leading-tight font-bold sm:text-[2.75rem]">
             The conference takes place in 2027. The exact days are being set.
           </p>
         )}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Pill className="min-h-11 bg-yellow px-5 text-teal">{CONFERENCE.dateLabel ?? "Dates to be announced"}</Pill>
+          {CONFERENCE.dateLabel && CONFERENCE.days.length ? (
+            CONFERENCE.days.map((day) => (
+              <Pill key={day} className="min-h-11 bg-yellow px-5 text-teal">{day}</Pill>
+            ))
+          ) : (
+            <Pill className="min-h-11 bg-yellow px-5 text-teal">{CONFERENCE.dateLabel ?? "Dates to be announced"}</Pill>
+          )}
           <Pill className="min-h-11 bg-turquoise px-5 text-teal">{CONFERENCE.venue ?? "Venue to be announced"}</Pill>
         </div>
       </div>

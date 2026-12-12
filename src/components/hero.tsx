@@ -36,6 +36,12 @@ export function Hero() {
             ))}
           </p>
 
+          {CONFERENCE.dateLabel && CONFERENCE.startDate && (
+            <p className="rise mt-5 font-display text-xl leading-tight font-bold text-parchment sm:text-2xl" style={i(2)}>
+              <time dateTime={CONFERENCE.startDate.slice(0, 10)}>{CONFERENCE.dateLabel}</time>
+            </p>
+          )}
+
           <p className="rise mt-6 text-lg font-semibold text-turquoise" style={i(2)}>
             The call for research is open
           </p>

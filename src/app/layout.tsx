@@ -8,18 +8,19 @@ const baloo = Baloo_2({ variable: "--font-baloo", subsets: ["latin"], weight: ["
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 const SITE_URL = "https://conference.mikaelsongroup.com";
+const WHEN = CONFERENCE.dateLabel ? ` ${CONFERENCE.dateLabel}.` : "";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: CONFERENCE.name, template: `%s | ${CONFERENCE.shortName}` },
   description:
-    `${CONFERENCE.theme}. A research conference for researchers, scientists, students, health workers, engineers, religious leaders, policymakers and other contributors with work to share. Submit your research for 2027.`,
+    `${CONFERENCE.theme}.${WHEN} A research conference for researchers, scientists, students, health workers, engineers, religious leaders, policymakers and other contributors with work to share. Submit your research for 2027.`,
   // Explicit Open Graph tags so Meta's Sharing Debugger validates with no warnings.
   openGraph: {
     url: `${SITE_URL}/`,
     type: "website",
     title: CONFERENCE.name,
-    description: `${CONFERENCE.theme}. Submit your research for 2027.`,
+    description: `${CONFERENCE.theme}.${WHEN} Submit your research for 2027.`,
     images: [
       {
         url: `${SITE_URL}/og-image.png`,
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: CONFERENCE.name,
-    description: `${CONFERENCE.theme}. Submit your research for 2027.`,
+    description: `${CONFERENCE.theme}.${WHEN} Submit your research for 2027.`,
     images: [`${SITE_URL}/og-image.png`],
   },
 };

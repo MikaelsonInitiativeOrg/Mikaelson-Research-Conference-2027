@@ -43,7 +43,7 @@ export default function SpeakersPage() {
           <div className="on-dark rounded-[2rem] bg-teal p-8 text-parchment sm:p-10">
             <h2 className={h2}>Hear who is confirmed</h2>
             <p className="mt-4 text-[1.0625rem] leading-relaxed text-parchment/85">
-              Register your interest and we will email you as speakers, dates and the venue are announced.
+              Register your interest and we will email you as speakers and the venue are announced. The conference runs on {CONFERENCE.dateLabel}.
             </p>
             <ButtonLink href="/#dates" variant="highlight" className="mt-7">
               Register interest

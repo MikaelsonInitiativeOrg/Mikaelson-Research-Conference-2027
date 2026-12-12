@@ -29,7 +29,7 @@ export function InterestForm() {
   if (state.status === "done") {
     return (
       <p role="status" className="font-display text-2xl leading-snug font-semibold text-yellow">
-        You are on the list. We will email you when the dates and venue are set.
+        You are on the list. We will email you when the venue and registration are announced.
       </p>
     );
   }

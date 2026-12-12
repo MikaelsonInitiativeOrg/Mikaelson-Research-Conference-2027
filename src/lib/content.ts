@@ -1,5 +1,5 @@
 // All conference copy lives here so it can be corrected in one place.
-// Facts not yet decided (dates, venue, fees, speakers, sponsors) are written
+// Facts not yet decided (venue, fees, speakers, sponsors) are written
 // as "to be announced" on the site rather than invented.
 
 export const CONFERENCE = {
@@ -12,10 +12,14 @@ export const CONFERENCE = {
   instituteUrl: "https://institute.mikaelsoninitiative.org/",
   siteUrl: "https://conference.mikaelsongroup.com",
   abstractWordLimit: 300,
-  // Set these once they are decided. The home page then shows them, and a
-  // countdown appears automatically when startDate is an ISO date-time.
-  startDate: null as string | null, // e.g. "2027-07-15T09:00:00+01:00"
-  dateLabel: null as string | null, // e.g. "15th - 17th July 2027"
+  // The confirmed dates: Friday 27 and Saturday 28 August 2027. Every page, the
+  // countdown and the emails read them from here, so change them only here.
+  // startDate is when the countdown ends: the start of the opening day, West Africa
+  // Time. Change the time once the opening session's time is set.
+  startDate: "2027-08-27T00:00:00+01:00" as string | null,
+  endDate: "2027-08-29T00:00:00+01:00" as string | null, // the end of the closing day
+  dateLabel: "August 27–28, 2027" as string | null,
+  days: ["Friday, August 27, 2027", "Saturday, August 28, 2027"],
   venue: null as string | null, // e.g. "Lagos, Nigeria"
 };
 
@@ -158,7 +162,7 @@ export const STEPS = [
   { title: "Send an abstract", body: `Up to ${CONFERENCE.abstractWordLimit} words on your question, what you did and what you found. No file needed at this stage.` },
   { title: "Review", body: "People who work in your field read every abstract, with a second reader from outside it." },
   { title: "Decision", body: "You hear by email whether your work is accepted, and in which format." },
-  { title: "Present in 2027", body: "Share it with the room. Accepted papers are considered for the Institute's library." },
+  { title: "Present in 2027", body: `Share it with the room on ${CONFERENCE.dateLabel}. Accepted papers are considered for the Institute's library.` },
 ];
 
 export const FAQS = [
@@ -176,7 +180,7 @@ export const FAQS = [
   },
   {
     q: "When and where is the conference?",
-    a: "It takes place in 2027. The dates and venue have not been announced yet. Register your interest and we will email you as soon as they are set.",
+    a: `It takes place on ${CONFERENCE.days.join(" and ")}. The venue has not been announced yet. Register your interest and we will email you as soon as it is set.`,
   },
   {
     q: "Is there a fee to submit or attend?",
@@ -188,7 +192,7 @@ export const FAQS = [
   },
 ];
 
-// Session kinds, not a timetable. The schedule is published once dates are set.
+// Session kinds, not a timetable. The schedule is published closer to the conference.
 export const PROGRAMME = [
   { id: "papers", title: "Papers", tone: "lagoon", body: "Track sessions where full papers and work in progress are presented and questioned." },
   { id: "posters", title: "Posters", tone: "teal", body: "An open hall of posters and practice reports, with their authors beside them." },
@@ -223,7 +227,7 @@ export type Ticket = {
 // price once decided; the tickets page then takes payment through Paystack.
 // Until a price is set, people reserve a ticket and nothing is charged.
 export const TICKETS: Ticket[] = [
-  { id: "conference", title: "Conference ticket", body: "One place at the conference in 2027.", price: null, currency: "NGN" },
+  { id: "conference", title: "Conference ticket", body: `One place at the conference on ${CONFERENCE.dateLabel}.`, price: null, currency: "NGN" },
 ];
 
 export const MAX_TICKETS_PER_ORDER = 10;

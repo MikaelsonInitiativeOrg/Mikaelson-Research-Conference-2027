@@ -40,7 +40,7 @@ export default function Home() {
 
           <div className="mx-auto mt-10 max-w-xl">
             <p className="mb-5 text-center text-[1.0625rem] leading-relaxed text-parchment/80">
-              Leave your email and you will hear the moment the dates, venue and registration are announced.
+              Leave your email and you will hear the moment the venue and registration are announced.
             </p>
             <InterestForm />
           </div>

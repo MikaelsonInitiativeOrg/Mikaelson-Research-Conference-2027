@@ -252,6 +252,9 @@ const when = () => [
   ["Venue", CONFERENCE.venue ?? "To be announced"],
 ] as [string, string][];
 
+/** The conference dates as one row, for emails to authors and volunteers. Empty until dates are set. */
+const datesRow = (): [string, string][] => (CONFERENCE.dateLabel ? [["Conference dates", CONFERENCE.dateLabel]] : []);
+
 // ── Submissions ──
 
 type Submission = { reference: string; name: string; email: string; capacity: string; organisation: string; country: string; track: string; format: string; title: string; abstract: string; keywords: string; coauthors: string; bio: string };
@@ -270,7 +273,7 @@ export function submissionEmails(s: Submission): Email[] {
       subject: `Abstract received: ${s.reference}`,
       heading: "Your abstract is in",
       intro: `Thank you, ${s.name}. We have received your abstract for the ${CONFERENCE.shortName}. Keep the reference below and quote it if you write to us.`,
-      rows,
+      rows: [...rows, ...datesRow()],
       body: ["Reviewers from your field read it next, with a second reader from outside it. You will hear the decision by email."],
     },
     {
@@ -295,7 +298,7 @@ export function interestEmails(email: string): Email[] {
       to: email,
       subject: `You are on the list for the ${CONFERENCE.shortName}`,
       heading: "You are on the list",
-      intro: "Thank you for registering your interest. We will email you as soon as the dates, venue and registration are announced.",
+      intro: "Thank you for registering your interest. We will email you as soon as the venue and registration are announced.",
       rows: when(),
     },
     {
@@ -303,7 +306,7 @@ export function interestEmails(email: string): Email[] {
       replyTo: email,
       subject: `New interest sign-up: ${email}`,
       heading: "New interest sign-up",
-      intro: `${email} asked to hear when the dates, venue and registration are announced.`,
+      intro: `${email} asked to hear when the venue and registration are announced.`,
     },
   ];
 }
@@ -380,7 +383,7 @@ export function decisionEmail(s: Decided, decision: "accepted" | "declined", upl
       subject: `Abstract accepted: ${s.reference}`,
       heading: "Your abstract is accepted",
       intro: `Congratulations, ${s.name}. Your abstract has been accepted for the ${CONFERENCE.shortName}.`,
-      rows,
+      rows: [...rows, ...datesRow()],
       ...(uploadUrl ? { action: { label: "Upload your full paper", href: uploadUrl } } : {}),
       body: [
         ...(uploadUrl ? [`When your full paper is ready, upload it as a PDF with the button above. The link is personal to this paper, so keep it to yourself. You can upload again later to replace the file.`] : []),
@@ -415,6 +418,7 @@ export function workflowEmail(kind: WorkflowKind, s: Decided, message: string, e
   const w = WORKFLOW[kind];
   const rows: [string, string][] = [["Reference", s.reference], ["Title", s.title], ["Track", label(TRACKS, s.track)], ["Way to present", label(FORMATS, s.format)]];
   if (extra.due) rows.push(["Send it by", extra.due]);
+  if (kind === "instructions" || kind === "confirmation") rows.push(...datesRow());
   return {
     to: s.email,
     subject: `${w.subject}: ${s.reference}`,
@@ -505,7 +509,7 @@ export function volunteerEmails(v: Volunteer): Email[] {
       subject: `Volunteer application received: ${v.reference}`,
       heading: "Thank you for offering to help",
       intro: `Thank you, ${v.name}. We have received your application to volunteer at the ${CONFERENCE.shortName}. We will email you once it has been reviewed.`,
-      rows,
+      rows: [...rows, ...datesRow()],
       body: ["Volunteering is unpaid. Keep your reference and quote it if you write to us."],
     },
     {

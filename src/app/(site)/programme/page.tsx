@@ -4,7 +4,7 @@ import { Reveal } from "@/components/reveal";
 import { ClosingCta, DatesPanel, PageIntro, SessionCapsules, Steps, h2, lead } from "@/components/sections";
 import { ArrowBadge } from "@/components/shapes";
 import { ButtonLink } from "@/components/ui/button";
-import { FORMATS, PROGRAMME, countWord } from "@/lib/content";
+import { CONFERENCE, FORMATS, PROGRAMME, countWord } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Programme",
@@ -17,7 +17,7 @@ export default function ProgrammePage() {
       <PageIntro title="Programme">
         <p>
           {countWord(PROGRAMME.length, true)} kinds of session run through the conference, and there are {FORMATS.length} ways to present in them.
-          The full timetable is published once the dates are set.
+          The conference runs on {CONFERENCE.dateLabel}, and the full timetable is published closer to the time.
         </p>
       </PageIntro>
 
@@ -86,7 +86,7 @@ export default function ProgrammePage() {
           </div>
           <div className="mx-auto mt-10 max-w-xl">
             <p className="mb-5 text-center text-[1.0625rem] leading-relaxed text-parchment/80">
-              Leave your email and you will hear the moment the dates, venue and timetable are announced.
+              Leave your email and you will hear the moment the venue and timetable are announced.
             </p>
             <InterestForm />
           </div>
