@@ -501,20 +501,34 @@ type Volunteer = {
   availability: string; hoursPerWeek: number; volunteeredBefore: boolean; experience: string; linkedin: string; motivation: string; cv: string;
 };
 
+const VOLUNTEER_NOTIFY_EMAILS = [
+  "institute@mikaelsoninitiative.org",
+  "juwon@mikaelsoninitiative.org",
+  "abdulra'uf@mikaelsoninitiative.org",
+] as const;
+
 export function volunteerEmails(v: Volunteer): Email[] {
   const rows: [string, string][] = [["Reference", v.reference], ["Area", v.roleLabel], ["Availability", v.availability], ["Hours a week", String(v.hoursPerWeek)]];
+  const adminRecipients = Array.from(
+    new Set([notifyAddress(), ...VOLUNTEER_NOTIFY_EMAILS].map((e) => e.trim().toLowerCase()).filter(Boolean)),
+  );
+
   return [
     {
       to: v.email,
+      kind: "volunteer_acknowledgement",
+      reference: v.reference,
       subject: `Volunteer application received: ${v.reference}`,
       heading: "Thank you for offering to help",
       intro: `Thank you, ${v.name}. We have received your application to volunteer at the ${CONFERENCE.shortName}. We will email you once it has been reviewed.`,
       rows: [...rows, ...datesRow()],
       body: ["Volunteering is unpaid. Keep your reference and quote it if you write to us."],
     },
-    {
-      to: notifyAddress(),
+    ...adminRecipients.map((recipient) => ({
+      to: recipient,
       replyTo: v.email,
+      kind: "volunteer_admin_notice",
+      reference: v.reference,
       subject: `New volunteer ${v.reference}: ${v.name} (${v.roleLabel})`,
       heading: "New volunteer application",
       intro: `${v.name} (${v.email}) applied to volunteer.`,
@@ -527,7 +541,7 @@ export function volunteerEmails(v: Volunteer): Email[] {
         ["CV", v.cv],
         ["Experience", v.experience],
         ["Why they want to help", v.motivation],
-      ],
-    },
+      ] as [string, string][],
+    })),
   ];
 }

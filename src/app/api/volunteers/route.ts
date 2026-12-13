@@ -1,11 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { appendFile, mkdir } from "node:fs/promises";
+import path from "node:path";
 import { put } from "@vercel/blob";
 import { after } from "next/server";
 import { CONFERENCE, VOLUNTEER_ROLES } from "@/lib/content";
 import { db, hasDatabase } from "@/lib/db";
 import { sendAll, volunteerEmails } from "@/lib/email";
 import { blobEnabled, fileSize } from "@/lib/papers";
-import { isEmail } from "@/lib/store";
+import { canStore, isEmail } from "@/lib/store";
 import { MAX_CV_BYTES, MIN_LONG_ANSWER, cvKind } from "@/lib/volunteers";
 
 const text = (form: FormData, name: string, max: number) => {
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
   if (entry.phone.replace(/\D/g, "").length < 7) errors.phone = "Enter a phone number we can call or message.";
   if (entry.location.length < 2) errors.location = "Enter the city you live in.";
   if (!role) errors.role = "Choose where you would like to help.";
-  if (role?.id === "other" && !entry.custom_role) errors.customRole = "Tell us what you would like to help with.";
+  if ((role?.id as string) === "other" && !entry.custom_role) errors.customRole = "Tell us what you would like to help with.";
   if (entry.availability.length < 2) errors.availability = "Tell us when you are available.";
   if (!(entry.hours_per_week >= 1 && entry.hours_per_week <= 168)) errors.hoursPerWeek = "Enter how many hours a week you can give, from 1 to 168.";
   if (entry.volunteered_before !== "true" && entry.volunteered_before !== "false") errors.volunteeredBefore = "Tell us whether you have volunteered before.";
@@ -68,7 +70,7 @@ export async function POST(request: Request) {
   if (!role || Object.keys(errors).length) {
     return Response.json({ message: "Some answers need another look.", errors }, { status: 422 });
   }
-  if (!hasDatabase()) return Response.json({ message: `Volunteer applications are not switched on yet. ${byEmail}` }, { status: 503 });
+  if (!canStore()) return Response.json({ message: `Volunteer applications are not switched on yet. ${byEmail}` }, { status: 503 });
 
   const reference = `MIRC27-V-${randomBytes(4).toString("hex").toUpperCase()}`;
   let cvPath: string | null = null;
@@ -84,13 +86,29 @@ export async function POST(request: Request) {
   }
 
   const cvName = hasCv ? (cv as File).name.slice(0, 200) : null;
+  const record = {
+    reference,
+    ...entry,
+    volunteered_before: entry.volunteered_before === "true",
+    custom_role: (role.id as string) === "other" ? entry.custom_role : "",
+    cv_pathname: cvPath,
+    cv_filename: cvName,
+    cv_size: cvBytes?.length ?? null,
+  };
+
   try {
-    const sql = await db();
-    await sql`insert into volunteers ${sql({
-      reference, ...entry, volunteered_before: entry.volunteered_before === "true",
-      custom_role: role.id === "other" ? entry.custom_role : "",
-      cv_pathname: cvPath, cv_filename: cvName, cv_size: cvBytes?.length ?? null,
-    })}`;
+    if (!hasDatabase()) {
+      const dir = path.join(process.cwd(), ".data");
+      await mkdir(dir, { recursive: true });
+      await appendFile(
+        path.join(dir, "volunteers.jsonl"),
+        JSON.stringify({ ...record, status: "received", createdAt: new Date().toISOString() }) + "\n",
+        "utf8",
+      );
+    } else {
+      const sql = await db();
+      await sql`insert into volunteers ${sql(record)}`;
+    }
   } catch (error) {
     console.error("Saving a volunteer application failed:", error);
     return Response.json({ message: `Your application was not saved because of a fault on our side. Try again in a moment. ${byEmail}` }, { status: 500 });
@@ -100,7 +118,7 @@ export async function POST(request: Request) {
     sendAll(
       volunteerEmails({
         reference, name: entry.name, email: entry.email, phone: entry.phone, location: entry.location,
-        roleLabel: role.id === "other" ? `Other: ${entry.custom_role}` : role.label,
+        roleLabel: (role.id as string) === "other" ? `Other: ${entry.custom_role}` : role.label,
         availability: entry.availability, hoursPerWeek: entry.hours_per_week, volunteeredBefore: entry.volunteered_before === "true",
         experience: entry.experience, linkedin: entry.linkedin, motivation: entry.motivation,
         cv: cvName && cvBytes ? `${cvName} (${fileSize(cvBytes.length)}), download it from the admin` : "Not sent",

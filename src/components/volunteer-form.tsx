@@ -189,7 +189,7 @@ export function VolunteerForm({ cvEnabled }: { cvEnabled: boolean }) {
                 aria-checked={f.role === r.id}
                 onClick={() => {
                   setF((prev) => ({ ...prev, role: r.id }));
-                  if (r.id !== "other") setStep("availability");
+                  if ((r.id as string) !== "other") setStep("availability");
                 }}
                 className={`w-full rounded-2xl border px-5 py-3.5 text-left transition-colors duration-150 hover:border-teal ${f.role === r.id ? "border-teal bg-teal/5" : "border-teal/15 bg-paper"}`}
               >

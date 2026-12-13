@@ -244,13 +244,17 @@ export function countWord(n: number, capital = false) {
 // The areas someone can volunteer in on /volunteer. The form, the API and the admin all read this list.
 
 export const VOLUNTEER_ROLES = [
-  { id: "welcome", label: "Registration & welcome desk", body: "Greet arrivals, check tickets in and help people find their way." },
-  { id: "sessions", label: "Session & speaker support", body: "Keep sessions on time, look after speakers and carry the microphone for questions." },
-  { id: "programme", label: "Programme & review support", body: "Help coordinate abstracts, reviewers and the schedule in the months before." },
-  { id: "media", label: "Media & social", body: "Photograph, film and post about the conference, before it and on the day." },
-  { id: "tech", label: "Tech & AV", body: "Run projectors, sound and any livestream, and keep the rooms working." },
-  { id: "logistics", label: "Logistics & hospitality", body: "Set up rooms, manage supplies and look after guests." },
-  { id: "other", label: "Other", body: "Something else you would like to help with." },
+  { id: "venue-logistics-lead", label: "Venue & Logistics Lead", body: "Plan and manage the conference venue, logistics, and physical arrangements before and during the event." },
+  { id: "finance-officer", label: "Finance Officer", body: "Responsible for tracking the conference budget, recording expenses, and ensuring that all financial activities are properly documented." },
+  { id: "speaker-liaison", label: "Speaker Liaison", body: "Serve as the main contact person for invited speakers, panellists, and special guests, ensuring they receive the information and support they need before and during the conference." },
+  { id: "community-ambassador-lead", label: "Community Ambassador Lead", body: "Lead efforts to promote the conference through university communities, research groups, professional associations, and other academic networks." },
+  // { id: "welcome", label: "Registration & welcome desk", body: "Greet arrivals, check tickets in and help people find their way." },
+  // { id: "sessions", label: "Session & speaker support", body: "Keep sessions on time, look after speakers and carry the microphone for questions." },
+  // { id: "programme", label: "Programme & review support", body: "Help coordinate abstracts, reviewers and the schedule in the months before." },
+  // { id: "media", label: "Media & social", body: "Photograph, film and post about the conference, before it and on the day." },
+  // { id: "tech", label: "Tech & AV", body: "Run projectors, sound and any livestream, and keep the rooms working." },
+  // { id: "logistics", label: "Logistics & hospitality", body: "Set up rooms, manage supplies and look after guests." },
+  // { id: "other", label: "Other", body: "Something else you would like to help with." },
 ] as const;
 
 // ── Team ──
