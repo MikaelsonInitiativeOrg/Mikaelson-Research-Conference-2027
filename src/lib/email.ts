@@ -502,8 +502,8 @@ type Volunteer = {
 };
 
 const VOLUNTEER_NOTIFY_EMAILS = [
-  "institute@mikaelsoninitiative.org",
-  "juwon@mikaelsoninitiative.org",
+  //"institute@mikaelsoninitiative.org",
+  //"juwon@mikaelsoninitiative.org",
   "abdulra'uf@mikaelsoninitiative.org",
 ] as const;
 
