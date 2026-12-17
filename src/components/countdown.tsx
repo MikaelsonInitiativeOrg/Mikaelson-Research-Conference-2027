@@ -45,7 +45,7 @@ export function Countdown({ to, end, live, over }: Props) {
   return (
     <div role="timer" aria-label="Time until the conference opens" className="flex justify-center gap-3 sm:gap-5">
       {parts.map((part) => (
-        <div key={part.label} className="w-20 rounded-3xl bg-teal px-2 py-4 text-center sm:w-28">
+        <div key={part.label} className="w-20 rounded-3xl bg-teal-panel px-2 py-4 text-center sm:w-28">
           <div className="font-display text-[2rem] leading-none font-bold text-yellow tabular-nums sm:text-[3rem]">
             {now === null ? "–" : String(part.value).padStart(2, "0")}
           </div>

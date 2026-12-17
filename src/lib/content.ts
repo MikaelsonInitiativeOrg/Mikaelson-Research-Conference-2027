@@ -248,6 +248,7 @@ export const VOLUNTEER_ROLES = [
   { id: "finance-officer", label: "Finance Officer", body: "Responsible for tracking the conference budget, recording expenses, and ensuring that all financial activities are properly documented." },
   { id: "speaker-liaison", label: "Speaker Liaison", body: "Serve as the main contact person for invited speakers, panellists, and special guests, ensuring they receive the information and support they need before and during the conference." },
   { id: "community-ambassador-lead", label: "Community Ambassador Lead", body: "Lead efforts to promote the conference through university communities, research groups, professional associations, and other academic networks." },
+  { id: "legal-review-volunteer", label: "Legal Review Volunteer", body: "Review official conference documents, agreements, and policies to ensure legal accuracy, clarity, and compliance with relevant requirements." },
   // { id: "welcome", label: "Registration & welcome desk", body: "Greet arrivals, check tickets in and help people find their way." },
   // { id: "sessions", label: "Session & speaker support", body: "Keep sessions on time, look after speakers and carry the microphone for questions." },
   // { id: "programme", label: "Programme & review support", body: "Help coordinate abstracts, reviewers and the schedule in the months before." },
