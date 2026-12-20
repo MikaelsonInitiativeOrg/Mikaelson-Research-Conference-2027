@@ -52,6 +52,7 @@ export async function saveInterest(email: string) {
 export type TicketRow = {
   reference: string; status: "reserved" | "pending" | "paid"; name: string; email: string; capacity: string;
   ticket: string; quantity: number; amount: number | null; currency: string;
+  list_amount?: number | null; discount?: string;
 };
 
 export async function saveTicket(entry: TicketRow) {
@@ -70,7 +71,7 @@ export async function markTicketPaid(reference: string) {
   const rows = await sql<(TicketRow & { amount: string | null })[]>`
     update tickets set status = 'paid', paid_at = now()
     where reference = ${reference} and status <> 'paid'
-    returning reference, status, name, email, capacity, ticket, quantity, amount, currency`;
+    returning reference, status, name, email, capacity, ticket, quantity, amount, currency, discount`;
   if (!rows[0]) return null;
   return { ...rows[0], amount: rows[0].amount === null ? null : Number(rows[0].amount) };
 }

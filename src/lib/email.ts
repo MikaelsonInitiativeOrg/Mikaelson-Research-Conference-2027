@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { CAPACITIES, CONFERENCE, FORMATS, TICKETS, TRACKS } from "@/lib/content";
+import { ALL_TICKET_NAMES, CAPACITIES, CONFERENCE, FORMATS, STUDENT_PROOF_DAYS, TRACKS } from "@/lib/content";
 import { db, hasDatabase } from "@/lib/db";
 
 /**
@@ -313,11 +313,16 @@ export function interestEmails(email: string): Email[] {
 
 // ── Tickets ──
 
-type TicketOrder = { reference: string; name: string; email: string; capacity: string; ticket: string; quantity: number; amountLabel: string };
+type TicketOrder = {
+  reference: string; name: string; email: string; capacity: string; ticket: string; quantity: number; amountLabel: string;
+  discount?: string; studentIdUrl?: string;
+};
+
+const DISCOUNT_NAMES: Record<string, string> = { "early-bird": "Early bird", group: "Group" };
 
 const ticketRows = (t: TicketOrder): [string, string][] => [
   ["Reference", t.reference],
-  ["Ticket", TICKETS.find((x) => x.id === t.ticket)?.title ?? t.ticket],
+  ["Ticket", label(ALL_TICKET_NAMES, t.ticket)],
   ["Name on the ticket", t.name],
   ["Admits", String(t.quantity)],
   ...when(),
@@ -351,8 +356,14 @@ export function ticketPaidEmails(t: TicketOrder): Email[] {
       subject: `Your ticket is confirmed: ${t.reference}`,
       heading: "Your ticket is confirmed",
       intro: `Thank you, ${t.name}. Your payment cleared and your place at the ${CONFERENCE.shortName} is confirmed.`,
-      rows: [...ticketRows(t), ["Paid", t.amountLabel]],
-      body: ["Bring this reference with you to the conference."],
+      rows: [...ticketRows(t), ["Paid", t.amountLabel], ...(t.discount ? [["Discount", DISCOUNT_NAMES[t.discount] ?? t.discount] as [string, string]] : [])],
+      ...(t.studentIdUrl ? { action: { label: "Upload your student ID", href: t.studentIdUrl } } : {}),
+      body: [
+        ...(t.studentIdUrl
+          ? [`Student tickets are for students. Please upload a photo or PDF of your student ID within ${STUDENT_PROOF_DAYS} days using the button above. The link is yours alone, so keep this email.`]
+          : []),
+        "Bring this reference with you to the conference.",
+      ],
     },
     {
       to: notifyAddress(),
@@ -360,7 +371,12 @@ export function ticketPaidEmails(t: TicketOrder): Email[] {
       subject: `Ticket paid ${t.reference}: ${t.name} x${t.quantity} (${t.amountLabel})`,
       heading: "Ticket paid",
       intro: `${t.name} (${t.email}) paid for ${t.quantity === 1 ? "a ticket" : `${t.quantity} tickets`}.`,
-      rows: [...ticketRows(t), ["Paid", t.amountLabel], ["Attending as", t.capacity ? label(CAPACITIES, t.capacity) : "Not given"]],
+      rows: [
+        ...ticketRows(t), ["Paid", t.amountLabel],
+        ...(t.discount ? [["Discount", DISCOUNT_NAMES[t.discount] ?? t.discount] as [string, string]] : []),
+        ["Attending as", t.capacity ? label(CAPACITIES, t.capacity) : "Not given"],
+        ...(t.studentIdUrl ? [["Student ID", `Due within ${STUDENT_PROOF_DAYS} days; it will appear in the admin`] as [string, string]] : []),
+      ],
     },
   ];
 }

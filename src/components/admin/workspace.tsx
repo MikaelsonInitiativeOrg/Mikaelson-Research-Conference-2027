@@ -15,7 +15,7 @@ import type { Workspace as Data } from "@/lib/admin/data";
 import {
   DECISIONS, MESSAGE_KINDS, RECOMMENDATIONS, REVIEW_SLOTS, REVIEW_STATUSES, SCREENING, SUBMISSION_STATUSES, TICKET_FILTERS, TICKET_STATUSES, VOLUNTEER_STATUSES,
 } from "@/lib/admin/statuses";
-import { CAPACITIES, FORMATS, TICKETS, TRACKS } from "@/lib/content";
+import { ALL_TICKET_NAMES, CAPACITIES, FORMATS, STUDENT_PROOF_DAYS, TRACKS } from "@/lib/content";
 import { roleName } from "@/lib/volunteers";
 
 /**
@@ -59,7 +59,7 @@ function ago(d: string) {
 }
 const fileSize = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const money = (amount: number | null, currency: string) =>
-  amount === null ? "No price yet" : new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+  amount === null ? "No price yet" : new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0, currencyDisplay: "narrowSymbol" }).format(amount);
 const label = (list: readonly { id: string; label?: string; title?: string }[], id: string) => {
   const item = list.find((x) => x.id === id);
   return item?.title ?? item?.label ?? id;
@@ -984,7 +984,7 @@ function TicketPane({ t, back, change }: { t?: Ticket; back: () => void; change:
       <article className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-10 md:py-8">
         <p className="flex items-center gap-1.5 text-xs text-ws-muted"><Dot status={t.status} /> {label(TICKET_STATUSES, t.status)}{t.checked_in_at && ", checked in"}</p>
         <h2 className="mt-3 text-2xl font-semibold tracking-[-0.015em]">{t.name}</h2>
-        <p className="mt-1 text-sm text-ws-muted">{label(TICKETS, t.ticket)}, admits {people}</p>
+        <p className="mt-1 text-sm text-ws-muted">{label(ALL_TICKET_NAMES, t.ticket)}, admits {people}</p>
 
         <div className="mt-6 flex flex-wrap gap-2">
           {cancelled ? null : t.checked_in_at ? (
@@ -1004,14 +1004,40 @@ function TicketPane({ t, back, change }: { t?: Ticket; back: () => void; change:
             ["Email", <A key="e" href={`mailto:${t.email}`}>{t.email}</A>],
             ["Attending as", t.capacity ? label(CAPACITIES, t.capacity) : "Not given"],
             ["Amount", money(t.amount, t.currency)],
+            ...(t.discount ? [["Discount", `${t.discount === "early-bird" ? "Early bird" : t.discount === "group" ? "Group" : t.discount}, full price ${money(t.list_amount, t.currency)}`] as [string, string]] : []),
             ["Ordered", fmt(t.created_at)],
             ...(t.paid_at ? [["Paid", fmt(t.paid_at)] as [string, string]] : []),
             ...(t.checked_in_at ? [["Checked in", fmt(t.checked_in_at)] as [string, string]] : []),
             ...(t.cancelled_at ? [["Cancelled", fmt(t.cancelled_at)] as [string, string]] : []),
           ]} />
         </div>
+
+        {t.ticket === "student" && t.status === "paid" && <StudentProof t={t} now={now} />}
       </article>
     </>
+  );
+}
+
+/** A Student ticket's proof of student status: uploaded, still due, or overdue. */
+function StudentProof({ t, now }: { t: Ticket; now: string }) {
+  const due = t.paid_at ? new Date(new Date(t.paid_at).getTime() + STUDENT_PROOF_DAYS * 86_400_000) : null;
+  const overdue = !t.proof_uploaded_at && due !== null && due.getTime() < new Date(now).getTime();
+  return (
+    <section className="mt-8 max-w-xl rounded-lg border border-ws-line p-4">
+      <h3 className="text-sm font-semibold">Student ID</h3>
+      {t.proof_uploaded_at ? (
+        <>
+          <p className="mt-2 text-sm break-all">{t.proof_filename}</p>
+          <p className="mt-0.5 text-xs text-ws-muted">{fileSize(t.proof_size ?? 0)}, uploaded {fmt(t.proof_uploaded_at)}</p>
+          <a href={`/admin/files/student-ids/${t.reference}`} className={btn("primary", "mt-3 w-full")}><DownloadIcon /> Download student ID</a>
+        </>
+      ) : (
+        <p className={`mt-2 text-sm ${overdue ? "text-ws-warn" : "text-ws-muted"}`}>
+          {overdue ? "Overdue: " : "Not uploaded yet. "}
+          {due ? `due ${fmt(due.toISOString())}.` : ""} The buyer has the upload link in their confirmation email.
+        </p>
+      )}
+    </section>
   );
 }
 

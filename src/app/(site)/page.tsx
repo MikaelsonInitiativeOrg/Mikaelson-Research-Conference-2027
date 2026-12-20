@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Accordion } from "@/components/accordion";
 import { Capacities } from "@/components/capacities";
 import { Hero } from "@/components/hero";
@@ -40,7 +41,7 @@ export default function Home() {
 
           <div className="mx-auto mt-10 max-w-xl">
             <p className="mb-5 text-center text-[1.0625rem] leading-relaxed text-parchment/80">
-              Leave your email and you will hear the moment the venue and registration are announced.
+              <Link href="/tickets" className="font-semibold text-yellow underline underline-offset-4">Tickets are on sale now.</Link> Leave your email and you will hear the moment the venue and speakers are announced.
             </p>
             <InterestForm />
           </div>

@@ -18,7 +18,7 @@ import {
   type Review,
 } from "@/lib/admin/data";
 import { roleName } from "@/lib/volunteers";
-import { CAPACITIES, FORMATS, TICKETS, TRACKS } from "@/lib/content";
+import { ALL_TICKET_NAMES, CAPACITIES, FORMATS, TRACKS } from "@/lib/content";
 
 /**
  * CSV downloads of papers, tickets and the interest list, honouring the page's search and filter.
@@ -103,10 +103,11 @@ export async function GET(request: Request, { params }: RouteContext<"/admin/exp
   } else if (kind === "tickets") {
     const { rows } = await listTickets(filters);
     body = csv(
-      ["Reference", "Ordered", "Status", "Name", "Email", "Attending as", "Ticket", "Admits", "Amount", "Currency", "Paid", "Checked in", "Cancelled"],
+      ["Reference", "Ordered", "Status", "Name", "Email", "Attending as", "Ticket", "Admits", "Amount", "Full price", "Discount", "Currency", "Paid", "Checked in", "Cancelled", "Student ID uploaded"],
       rows.map((t) => [
         t.reference, iso(t.created_at), statusLabel(TICKET_STATUSES, t.status), t.name, t.email, t.capacity ? label(CAPACITIES, t.capacity) : "",
-        label(TICKETS, t.ticket), t.quantity, t.amount ?? "", t.currency, iso(t.paid_at), iso(t.checked_in_at), iso(t.cancelled_at),
+        label(ALL_TICKET_NAMES, t.ticket), t.quantity, t.amount ?? "", t.list_amount ?? "", t.discount, t.currency, iso(t.paid_at), iso(t.checked_in_at), iso(t.cancelled_at),
+        t.ticket === "student" ? iso(t.proof_uploaded_at) || "Not yet" : "",
       ]),
     );
   } else if (kind === "volunteers") {

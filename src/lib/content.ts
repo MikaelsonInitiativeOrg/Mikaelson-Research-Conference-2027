@@ -184,7 +184,7 @@ export const FAQS = [
   },
   {
     q: "Is there a fee to submit or attend?",
-    a: "Sending an abstract through this site costs nothing. Ticket prices have not been announced; you can reserve a ticket now and nothing is charged until they are.",
+    a: "Sending an abstract through this site costs nothing. Attending needs a ticket, priced by who you are so that everyone can come: Student ₦10,000, Academic ₦30,000, Professional ₦100,000, Executive ₦250,000 and Patron ₦500,000, each for both days. Tickets bought by 18 January 2027 are 20% off, and orders of 10 or more Student or Academic tickets are 15% off. Accepted presenters buy the ticket for their category.",
   },
   {
     q: "What happens after I submit?",
@@ -218,19 +218,77 @@ export const SPONSOR_TIERS = [
 export type Ticket = {
   id: string;
   title: string;
-  body: string;
-  price: number | null; // in whole units of the currency; null until it is announced
+  body: string; // who the ticket is for
+  perks: string[]; // what it includes
+  price: number | null; // for both days, in whole units of the currency; null until it is announced
   currency: string; // ISO code Paystack accepts for the account, e.g. "NGN"
+  group?: boolean; // counts towards the group discount
+  proof?: "student"; // buyers are asked to upload proof of status after paying
 };
 
-// Ticket types and prices have not been announced. Add each type here with its
-// price once decided; the tickets page then takes payment through Paystack.
-// Until a price is set, people reserve a ticket and nothing is charged.
+// The five tiers agreed in "MIRC 2027: Ticket Tiers and Two-Day Programme"
+// (sales opened 20 December 2026). Prices cover both days.
 export const TICKETS: Ticket[] = [
-  { id: "conference", title: "Conference ticket", body: `One place at the conference on ${CONFERENCE.dateLabel}.`, price: null, currency: "NGN" },
+  {
+    id: "student",
+    title: "Student",
+    body: "Undergraduate and postgraduate students with a valid student ID.",
+    perks: ["Full access to both days, poster sessions and workshops", "E-certificate of attendance"],
+    price: 10_000,
+    currency: "NGN",
+    group: true,
+    proof: "student",
+  },
+  {
+    id: "academic",
+    title: "Academic",
+    body: "Lecturers, early-career researchers, NGO and civil society researchers.",
+    perks: ["Everything in Student", "Conference tote and notebook", "Lunch on both days", "Printed programme"],
+    price: 30_000,
+    currency: "NGN",
+    group: true,
+  },
+  {
+    id: "professional",
+    title: "Professional",
+    body: "Researchers and practitioners in industry, consulting, health, engineering and media.",
+    perks: ["Everything in Academic", "Nigerian cuisine lunch", "A conference attire accessory", "Reserved networking session"],
+    price: 100_000,
+    currency: "NGN",
+  },
+  {
+    id: "executive",
+    title: "Executive",
+    body: "Senior executives, directors, diplomats and senior public servants.",
+    perks: ["Everything in Professional", "The full conference attire", "Reserved seating and the VIP lounge", "Welcome package delivered to you"],
+    price: 250_000,
+    currency: "NGN",
+  },
+  {
+    id: "patron",
+    title: "Patron",
+    body: "Government officials, high-net-worth guests and institutional leaders.",
+    perks: ["Everything in Executive", "A printed invitation and front-row seating", "A private session with the keynote speakers", "Named as a Patron in the programme"],
+    price: 500_000,
+    currency: "NGN",
+  },
 ];
 
-export const MAX_TICKETS_PER_ORDER = 10;
+/** Tickets no longer sold, kept so older orders still show a name in the admin and emails. */
+export const RETIRED_TICKETS: Pick<Ticket, "id" | "title">[] = [
+  { id: "conference", title: "Conference ticket (reserved before prices were set)" },
+];
+
+export const ALL_TICKET_NAMES = [...TICKETS, ...RETIRED_TICKETS];
+
+// Discounts. Only the larger one that applies is given; they never add up.
+export const EARLY_BIRD = { percent: 20, until: "2027-01-18T23:59:59+01:00", untilLabel: "18 January 2027" };
+export const GROUP_DISCOUNT = { percent: 15, minQuantity: 10 };
+
+/** Days after buying a Student ticket to upload proof of status. */
+export const STUDENT_PROOF_DAYS = 7;
+
+export const MAX_TICKETS_PER_ORDER = 50;
 
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 

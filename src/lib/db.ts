@@ -115,6 +115,14 @@ const SCHEMA = `
 
   alter table tickets add column if not exists checked_in_at timestamptz;
   alter table tickets add column if not exists cancelled_at timestamptz;
+  -- Priced tiers: the full price before any discount, and which discount was given.
+  alter table tickets add column if not exists list_amount numeric;
+  alter table tickets add column if not exists discount text not null default '';
+  -- Student tickets: proof of student status, uploaded after paying to the private Blob store.
+  alter table tickets add column if not exists proof_pathname text;
+  alter table tickets add column if not exists proof_filename text;
+  alter table tickets add column if not exists proof_size integer;
+  alter table tickets add column if not exists proof_uploaded_at timestamptz;
 
   -- Volunteer applications from /volunteer. The CV, if one was sent, is in the private Blob store.
   create table if not exists volunteers (

@@ -59,6 +59,8 @@ export type Ticket = {
   reference: string; status: string; name: string; email: string; capacity: string; ticket: string;
   quantity: number; amount: number | null; currency: string; created_at: Date; paid_at: Date | null;
   checked_in_at: Date | null; cancelled_at: Date | null;
+  list_amount: number | null; discount: string;
+  proof_filename: string | null; proof_size: number | null; proof_uploaded_at: Date | null;
 };
 
 export type Interest = { email: string; created_at: Date };
@@ -203,7 +205,7 @@ export async function loadWorkspace() {
     role: session.role,
     email: session.email,
     papers: plain(papers).map((p) => ({ ...p, reviews: reviewsOf.get(p.reference) ?? [], messages: messagesOf.get(p.reference) ?? [] })),
-    tickets: plain(tickets.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount) }))),
+    tickets: plain(tickets.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount), list_amount: t.list_amount === null || t.list_amount === undefined ? null : Number(t.list_amount) }))),
     volunteers: plain(volunteers),
     interest: plain(interest),
     activity: plain(activity),
@@ -217,7 +219,7 @@ export async function loadDoor() {
   await requireAdmin("super_admin");
   const sql = await db();
   const rows = await sql<Ticket[]>`select * from tickets order by name limit ${WORKSPACE_LIMIT}`;
-  return plain(rows.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount) })));
+  return plain(rows.map((t) => ({ ...t, amount: t.amount === null ? null : Number(t.amount), list_amount: t.list_amount === null || t.list_amount === undefined ? null : Number(t.list_amount) })));
 }
 
 export type TeamMember = { email: string; role: AdminRole; added_by: string; created_at: string | null; fixed: boolean };

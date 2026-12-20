@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { TicketStub } from "@/components/ticket-stub";
 import { Button, buttonClass } from "@/components/ui/button";
-import { CAPACITIES, MAX_TICKETS_PER_ORDER, TICKETS } from "@/lib/content";
-import { priceLabel } from "@/lib/tickets";
+import { CAPACITIES, EARLY_BIRD, GROUP_DISCOUNT, MAX_TICKETS_PER_ORDER, STUDENT_PROOF_DAYS, TICKETS } from "@/lib/content";
+import { earlyBirdOpen, money, priceLabel, quote } from "@/lib/tickets";
 import { Select } from "@/components/ui/select";
 
 type Errors = Record<string, string>;
@@ -26,6 +26,9 @@ export function TicketForm() {
 
   const ticket = TICKETS.find((t) => t.id === ticketId) ?? TICKETS[0];
   const priced = ticket.price !== null;
+  const price = quote(ticket, quantity);
+  const totalLabel = price ? money(price.total, ticket.currency) : priceLabel(ticket, quantity);
+  const earlyBird = earlyBirdOpen();
 
   const invalid = (name: string) => ({
     "aria-invalid": errors[name] ? (true as const) : undefined,
@@ -91,20 +94,59 @@ export function TicketForm() {
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-14">
       <div className="lg:sticky lg:top-28">
-        <TicketStub price={priceLabel(ticket, quantity)} quantity={quantity} ticketTitle={ticket.title} />
+        <TicketStub price={totalLabel} quantity={quantity} ticketTitle={`${ticket.title} ticket`} />
+
+        {price && (
+          <dl className="mt-5 grid gap-2 rounded-2xl bg-paper px-5 py-4 text-base">
+            <div className="flex justify-between gap-4">
+              <dt className="text-ink-muted">{ticket.title} x {quantity}</dt>
+              <dd className="tabular-nums">{money(price.list, ticket.currency)}</dd>
+            </div>
+            {price.discount && (
+              <div className="flex justify-between gap-4 text-teal">
+                <dt>{price.discount.label}</dt>
+                <dd className="tabular-nums">-{money(price.list - price.total, ticket.currency)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-4 border-t border-teal/15 pt-2 font-semibold text-teal">
+              <dt>To pay</dt>
+              <dd className="tabular-nums">{money(price.total, ticket.currency)}</dd>
+            </div>
+          </dl>
+        )}
+
+        <div className="mt-5">
+          <p className="text-[0.95rem] font-semibold text-teal">{ticket.title} includes</p>
+          <ul className="mt-2 grid gap-1.5 text-base text-ink-muted">
+            {ticket.perks.map((perk) => (
+              <li key={perk} className="flex gap-2.5">
+                <span aria-hidden="true" className="mt-2.5 size-1.5 shrink-0 rounded-full bg-turquoise" />
+                {perk}
+              </li>
+            ))}
+          </ul>
+        </div>
+
         <p className="mt-5 text-base leading-relaxed text-ink-muted">
           {priced
             ? "You pay on Paystack, by card, bank transfer or USSD. Your ticket is confirmed the moment the payment clears."
             : "The price has not been announced. Reserve a ticket now and nothing is charged; we email you when it is time to pay."}
+          {ticket.proof === "student" && ` After paying, you will be asked to upload your student ID within ${STUDENT_PROOF_DAYS} days.`}
         </p>
       </div>
 
       <form onSubmit={onSubmit} noValidate className="grid gap-6 rounded-[2rem] bg-paper p-6 sm:p-10">
         <h2 className="font-display text-[1.625rem] leading-tight font-bold text-teal">{priced ? "Buy your ticket" : "Reserve your ticket"}</h2>
 
+        {earlyBird && priced && (
+          <p className="-mt-2 rounded-2xl bg-yellow/40 px-4 py-3 text-base text-teal">
+            <strong>Early bird:</strong> {EARLY_BIRD.percent}% off every ticket bought by {EARLY_BIRD.untilLabel}.
+          </p>
+        )}
+
         {TICKETS.length > 1 && (
           <div role="radiogroup" aria-labelledby="ticket-label">
-            <p id="ticket-label" className={labelClass}>Ticket</p>
+            <p id="ticket-label" className={labelClass}>Choose your ticket</p>
             <div className="mt-3 grid gap-2.5">
               {TICKETS.map((t) => (
                 <label
@@ -116,7 +158,7 @@ export function TicketForm() {
                     <span className="block text-[0.95rem] font-semibold">{t.title}</span>
                     <span className="block text-sm opacity-75">{t.body}</span>
                   </span>
-                  <span className="shrink-0 text-[0.95rem] font-semibold">{priceLabel(t)}</span>
+                  <TierPrice ticket={t} />
                 </label>
               ))}
             </div>
@@ -150,18 +192,30 @@ export function TicketForm() {
           </div>
           <div>
             <label htmlFor="quantity" className={labelClass}>Tickets</label>
-            <Select id="quantity" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} {...invalid("quantity")}>
+            <Select
+              id="quantity"
+              value={quantity}
+              onChange={(event) => setQuantity(Number(event.target.value))}
+              {...invalid("quantity")}
+              aria-describedby={[errors.quantity && "quantity-error", ticket.group && "group-hint"].filter(Boolean).join(" ") || undefined}
+            >
               {Array.from({ length: MAX_TICKETS_PER_ORDER }, (_, n) => (
                 <option key={n + 1} value={n + 1}>{n + 1}</option>
               ))}
             </Select>
             {errors.quantity && <p id="quantity-error" className={errorClass}>{errors.quantity}</p>}
           </div>
+          {ticket.group && (
+            <p id="group-hint" className="-mt-3 text-[0.95rem] text-ink-muted sm:col-span-2">
+              Buying for a department or research group? {GROUP_DISCOUNT.minQuantity} or more {ticket.title} tickets in one order are{" "}
+              {GROUP_DISCOUNT.percent}% off{earlyBird ? " once the early-bird offer ends (the larger discount always applies)" : ""}.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
           <Button type="submit" variant="highlight" disabled={busy} className="min-h-13 px-8 text-base">
-            {priced ? (busy ? "Opening Paystack" : `Pay ${priceLabel(ticket, quantity)}`) : busy ? "Reserving ticket" : "Reserve ticket"}
+            {priced ? (busy ? "Opening Paystack" : `Pay ${totalLabel}`) : busy ? "Reserving ticket" : "Reserve ticket"}
           </Button>
           <p role="alert" className="min-w-0 flex-1 basis-64 text-base text-[#a3261b]">
             {formError}
@@ -169,5 +223,22 @@ export function TicketForm() {
         </div>
       </form>
     </div>
+  );
+}
+
+/** A tier's price for one ticket, with the full price struck through while the early bird runs. */
+function TierPrice({ ticket }: { ticket: (typeof TICKETS)[number] }) {
+  const one = quote(ticket, 1);
+  if (!one) return <span className="shrink-0 text-[0.95rem] font-semibold">{priceLabel(ticket)}</span>;
+  return (
+    <span className="shrink-0 text-right">
+      {one.discount && (
+        <s className="block text-sm opacity-60">
+          <span className="sr-only">Full price </span>
+          {money(one.list, ticket.currency)}
+        </s>
+      )}
+      <span className="block text-[0.95rem] font-semibold tabular-nums">{money(one.total, ticket.currency)}</span>
+    </span>
   );
 }

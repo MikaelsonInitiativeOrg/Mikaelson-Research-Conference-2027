@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { origin } from "@/lib/origin";
 import { confirmTicketPayment } from "@/lib/ticket-paid";
 import { TICKET_REFERENCE } from "@/lib/tickets";
 
@@ -22,7 +23,8 @@ export async function POST(request: Request) {
   const event = JSON.parse(raw) as { event?: string; data?: { reference?: string; status?: string } };
   const reference = event.data?.reference ?? "";
   if (event.event === "charge.success" && event.data?.status === "success" && TICKET_REFERENCE.test(reference)) {
-    after(() => confirmTicketPayment(reference).catch((error) => console.error("Confirming a paid ticket failed:", error)));
+    const base = await origin();
+    after(() => confirmTicketPayment(reference, base).catch((error) => console.error("Confirming a paid ticket failed:", error)));
   }
   return new Response(null, { status: 200 });
 }

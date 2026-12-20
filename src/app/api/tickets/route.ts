@@ -3,14 +3,15 @@ import { after } from "next/server";
 import { CAPACITIES, CONFERENCE, MAX_TICKETS_PER_ORDER, TICKETS } from "@/lib/content";
 import { sendAll, ticketReservedEmails } from "@/lib/email";
 import { canStore, isEmail, saveTicket } from "@/lib/store";
-import { priceLabel } from "@/lib/tickets";
+import { money, priceLabel, quote } from "@/lib/tickets";
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 /**
  * Takes a ticket order. While the ticket has no price it is saved as a reservation and nothing is
  * charged. Once a price is set in content.ts and PAYSTACK_SECRET_KEY is present, it opens a
- * Paystack transaction and returns the checkout address to send the buyer to.
+ * Paystack transaction and returns the checkout address to send the buyer to. The amount is
+ * always worked out here (lib/tickets quote), with any early-bird or group discount.
  */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   }
 
   const reference = `MIRC27-T-${randomBytes(4).toString("hex").toUpperCase()}`;
+  const price = quote(ticket, entry.quantity);
   const byEmail = `Email ${CONFERENCE.email} and we will hold your place by hand.`;
 
   const order = {
@@ -47,13 +49,15 @@ export async function POST(request: Request) {
     capacity: entry.capacity,
     ticket: ticket.id,
     quantity: entry.quantity,
-    amount: ticket.price === null ? null : ticket.price * entry.quantity,
+    amount: price ? price.total : null,
+    list_amount: price ? price.list : null,
+    discount: price?.discount?.kind ?? "",
     currency: ticket.currency,
   };
 
   if (!canStore()) return Response.json({ message: `Online tickets are not switched on yet. ${byEmail}` }, { status: 503 });
 
-  if (ticket.price === null) {
+  if (!price) {
     try {
       await saveTicket({ ...order, status: "reserved" });
     } catch (error) {
@@ -81,11 +85,23 @@ export async function POST(request: Request) {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         email: entry.email,
-        amount: Math.round(ticket.price * 100) * entry.quantity, // Paystack takes the smallest unit (kobo, pesewas, cents)
+        amount: Math.round(price.total * 100), // Paystack takes the smallest unit (kobo, pesewas, cents)
         currency: ticket.currency,
         reference,
         callback_url: `${new URL(request.url).origin}/tickets/confirmed`,
-        metadata: { name: entry.name, capacity: entry.capacity, ticket: ticket.id, ticketTitle: ticket.title, quantity: entry.quantity },
+        metadata: {
+          name: entry.name,
+          capacity: entry.capacity,
+          ticket: ticket.id,
+          ticketTitle: `${ticket.title} ticket`,
+          quantity: entry.quantity,
+          discount: price.discount?.label ?? "",
+          custom_fields: [
+            { display_name: "Ticket", variable_name: "ticket", value: `${ticket.title} x${entry.quantity}` },
+            { display_name: "Name on the ticket", variable_name: "name", value: entry.name },
+            ...(price.discount ? [{ display_name: "Discount", variable_name: "discount", value: `${price.discount.label} (full price ${money(price.list, ticket.currency)})` }] : []),
+          ],
+        },
       }),
     });
     const result = await response.json().catch(() => null);
