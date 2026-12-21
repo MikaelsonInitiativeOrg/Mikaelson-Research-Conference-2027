@@ -155,6 +155,11 @@ async function deliverViaProvider(email: Email): Promise<SendOutcome> {
   }
 }
 
+/** Sends one email and says whether it went. For batches that must know which ones failed. */
+export async function sendOne(email: Email) {
+  return send(email);
+}
+
 async function send(email: Email): Promise<SendOutcome> {
   const res = await deliverViaProvider(email);
   await logEmail(email, res.outcome, res.error ?? "");
@@ -347,6 +352,41 @@ export function ticketReservedEmails(t: TicketOrder): Email[] {
       rows: [...ticketRows(t), ["Attending as", t.capacity ? label(CAPACITIES, t.capacity) : "Not given"]],
     },
   ];
+}
+
+/**
+ * To someone who reserved before prices were set: the prices are out, choose your ticket. One email
+ * per person, listing every reservation they made.
+ */
+export function pricesAnnouncedEmail(
+  r: { name: string; email: string; reservations: { reference: string; quantity: number }[] },
+  ticketsUrl: string,
+  tiers: { title: string; price: string; body: string }[],
+  offers: string[],
+): Email {
+  const many = r.reservations.length > 1;
+  return {
+    to: r.email,
+    subject: `Ticket prices are out: confirm your place at the ${CONFERENCE.shortName}`,
+    heading: "Your reserved place is ready to confirm",
+    intro: `Dear ${r.name}, thank you for reserving a place at the ${CONFERENCE.name} before prices were announced. As promised, here they are: tickets are now on sale.`,
+    rows: [
+      ...r.reservations.map((x, i) => [many ? `Reservation ${i + 1}` : "Your reservation", `${x.reference}, admits ${x.quantity}`] as [string, string]),
+      ...when(),
+    ],
+    sections: [
+      {
+        title: "Tickets, priced by who you are so that everyone can come (each covers both days)",
+        rows: tiers.map((t) => [`${t.title}: ${t.price}`, t.body] as [string, string]),
+      },
+    ],
+    action: { label: "Choose your ticket", href: ticketsUrl },
+    body: [
+      ...offers,
+      "Your reservation did not charge you anything. To keep your place, buy the ticket that fits you on the tickets page.",
+      `If you have any questions, reply to this email and quote your reference${many ? "s" : ""}.`,
+    ],
+  };
 }
 
 export function ticketPaidEmails(t: TicketOrder): Email[] {

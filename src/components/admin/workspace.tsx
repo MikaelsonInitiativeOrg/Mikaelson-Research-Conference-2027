@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  assignTrack, changeTicket, decidePaper, decideVolunteer, markRevisionReceived, recommendPaper, removeReview, requestRevision,
+  assignTrack, changeTicket, decidePaper, decideVolunteer, emailReserversAboutPrices, markRevisionReceived, recommendPaper, removeReview, requestRevision,
   resendUploadLink, saveReview, screenPaper, sendWorkflowMessage, signOut, type ReviewInput,
 } from "@/app/admin/actions";
 import { ActivityIcon, CheckIcon, DownloadIcon, HandIcon, HomeIcon, KeyIcon, LogOutIcon, MailIcon, PaperIcon, ReviewIcon, SearchIcon, TicketIcon } from "@/components/admin/icons";
@@ -220,6 +220,26 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
     window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4000);
   };
 
+  // Reservations made before prices were set that have not been told the prices yet.
+  const unemailed = d.tickets.filter((t) => t.status === "reserved" && !t.prices_emailed_at).length;
+  const [emailing, setEmailing] = useState(false);
+  async function emailReservers() {
+    const people = unemailed === 1 ? "1 reservation" : `${unemailed} reservations`;
+    if (!window.confirm(`Email the ticket prices to everyone behind ${people}? Each person gets one email, once.`)) return;
+    setEmailing(true);
+    try {
+      const result = await emailReserversAboutPrices();
+      if (!result.ok) return say(result.error, true);
+      const done = new Set(result.emailed);
+      setD((cur) => ({ ...cur, tickets: cur.tickets.map((t) => (done.has(t.reference) ? { ...t, prices_emailed_at: result.emailed_at } : t)) }));
+      say(result.message ?? "Sent.");
+    } catch {
+      say("The emails did not go. Check your connection and try again.", true);
+    } finally {
+      setEmailing(false);
+    }
+  }
+
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
     const volunteerScope = section === "volunteers" && scope?.kind === "role" && scope.value
@@ -407,6 +427,11 @@ export function Workspace({ data, email, uploadsOn, initial }: { data: Data; ema
               {current.label} <span className="font-normal text-ws-muted tabular-nums">{rows.length}</span>
             </h1>
             <div className="flex items-center gap-1">
+              {section === "tickets" && unemailed > 0 && (
+                <button onClick={emailReservers} disabled={emailing} className={btn("secondary", "h-8 px-2 text-xs")}>
+                  <MailIcon /> {emailing ? "Emailing…" : `Email ${unemailed} reserved about prices`}
+                </button>
+              )}
               {section === "tickets" && <Link href="/admin/door" className={btn("ghost", "h-8 px-2 text-xs md:hidden")}>Door</Link>}
               <button onClick={refresh} className={btn("ghost", "h-8 px-2 text-xs")} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh"}</button>
               {section !== "activity" && (
@@ -1009,6 +1034,7 @@ function TicketPane({ t, back, change }: { t?: Ticket; back: () => void; change:
             ...(t.paid_at ? [["Paid", fmt(t.paid_at)] as [string, string]] : []),
             ...(t.checked_in_at ? [["Checked in", fmt(t.checked_in_at)] as [string, string]] : []),
             ...(t.cancelled_at ? [["Cancelled", fmt(t.cancelled_at)] as [string, string]] : []),
+            ...(t.prices_emailed_at ? [["Emailed prices", fmt(t.prices_emailed_at)] as [string, string]] : []),
           ]} />
         </div>
 

@@ -56,6 +56,7 @@ export const MESSAGE_KINDS = [
   { id: "revision", label: "Revision request" },
   { id: "instructions", label: "Post-acceptance instructions" },
   { id: "confirmation", label: "Presentation confirmation" },
+  { id: "prices", label: "Ticket prices announced" },
 ] as const;
 
 export const TICKET_STATUSES = [

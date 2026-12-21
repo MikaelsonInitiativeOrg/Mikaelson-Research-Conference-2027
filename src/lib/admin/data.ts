@@ -61,6 +61,7 @@ export type Ticket = {
   checked_in_at: Date | null; cancelled_at: Date | null;
   list_amount: number | null; discount: string;
   proof_filename: string | null; proof_size: number | null; proof_uploaded_at: Date | null;
+  prices_emailed_at: Date | null;
 };
 
 export type Interest = { email: string; created_at: Date };

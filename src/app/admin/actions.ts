@@ -16,12 +16,13 @@ import {
   type Plain,
   type Review,
 } from "@/lib/admin/data";
-import { TRACKS } from "@/lib/content";
+import { EARLY_BIRD, GROUP_DISCOUNT, TICKETS, TRACKS } from "@/lib/content";
 import { db } from "@/lib/db";
-import { adminAddedEmail, decisionEmail, sendAll, uploadLinkEmail, workflowEmail, type WorkflowKind } from "@/lib/email";
+import { adminAddedEmail, decisionEmail, pricesAnnouncedEmail, sendAll, sendOne, uploadLinkEmail, workflowEmail, type WorkflowKind } from "@/lib/email";
 import { origin } from "@/lib/origin";
 import { blobEnabled, newUploadLink, revokeUploadLink } from "@/lib/papers";
 import { isEmail, logMessage } from "@/lib/store";
+import { earlyBirdOpen, priceLabel } from "@/lib/tickets";
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -313,6 +314,65 @@ export async function changeTicket(reference: string, change: keyof typeof TICKE
   await logAdmin(admin, TICKET_CHANGES[change], reference);
   const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
   return { ok: true, status: row.status, checked_in_at: iso(row.checked_in_at), cancelled_at: iso(row.cancelled_at) };
+}
+
+/**
+ * Emails everyone who reserved a ticket before prices were set, once: the prices are out and they
+ * can now buy. Each reservation is marked before sending, so pressing the button twice (or two
+ * admins at once) never emails anyone twice; a reservation whose email fails is unmarked so it
+ * can be retried.
+ */
+export async function emailReserversAboutPrices(): Promise<Result<{ emailed: string[]; emailed_at: string }>> {
+  const admin = await requireAdmin("super_admin");
+  const sql = await db();
+  const claimed = await sql<{ reference: string; name: string; email: string; quantity: number }[]>`
+    update tickets set prices_emailed_at = now()
+    where status = 'reserved' and prices_emailed_at is null
+    returning reference, name, email, quantity`;
+  if (!claimed.length) return { ok: false, error: "Everyone who reserved has already been emailed." };
+
+  // One email per person, however many reservations they made.
+  const people = new Map<string, { name: string; email: string; reservations: { reference: string; quantity: number }[] }>();
+  for (const row of claimed) {
+    const key = row.email.trim().toLowerCase();
+    const person = people.get(key) ?? { name: row.name, email: row.email.trim(), reservations: [] };
+    person.reservations.push({ reference: row.reference, quantity: row.quantity });
+    people.set(key, person);
+  }
+
+  const ticketsUrl = `${await origin()}/tickets`;
+  const tiers = TICKETS.map((t) => ({ title: t.title, price: priceLabel(t), body: t.body }));
+  const offers = [
+    ...(earlyBirdOpen() ? [`Early bird: every ticket is ${EARLY_BIRD.percent}% off until ${EARLY_BIRD.untilLabel}.`] : []),
+    `Groups of ${GROUP_DISCOUNT.minQuantity} or more Student or Academic tickets in one order get ${GROUP_DISCOUNT.percent}% off.`,
+  ];
+
+  const failed: string[] = [];
+  let sent = 0;
+  for (const person of people.values()) {
+    const email = pricesAnnouncedEmail(person, ticketsUrl, tiers, offers);
+    const result = await sendOne(email).catch((error) => ({ outcome: "failed" as const, error: String(error) }));
+    const refs = person.reservations.map((r) => r.reference);
+    if (result.outcome === "failed") {
+      failed.push(...refs);
+    } else {
+      sent += 1;
+      for (const reference of refs) await logMessage(reference, "prices", email.subject, "Ticket prices announced", person.email, admin);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 550)); // stay under the email provider's rate limit
+  }
+  if (failed.length) await sql`update tickets set prices_emailed_at = null where reference in ${sql(failed)}`;
+
+  await logAdmin(admin, "Emailed reservers the ticket prices", "", `${sent} sent, ${failed.length} reservations failed`);
+  const emailed = claimed.map((r) => r.reference).filter((reference) => !failed.includes(reference));
+  return {
+    ok: true,
+    emailed,
+    emailed_at: new Date().toISOString(),
+    message: failed.length
+      ? `Emailed ${sent} ${sent === 1 ? "person" : "people"}. ${failed.length} could not be emailed; press the button again to retry them.`
+      : `Emailed ${sent} ${sent === 1 ? "person" : "people"} about the ticket prices.`,
+  };
 }
 
 // ── Team access ──

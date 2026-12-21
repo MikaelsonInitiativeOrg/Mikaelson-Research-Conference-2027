@@ -123,6 +123,8 @@ const SCHEMA = `
   alter table tickets add column if not exists proof_filename text;
   alter table tickets add column if not exists proof_size integer;
   alter table tickets add column if not exists proof_uploaded_at timestamptz;
+  -- When a reservation made before prices were set was emailed the prices, so it is only emailed once.
+  alter table tickets add column if not exists prices_emailed_at timestamptz;
 
   -- Volunteer applications from /volunteer. The CV, if one was sent, is in the private Blob store.
   create table if not exists volunteers (
