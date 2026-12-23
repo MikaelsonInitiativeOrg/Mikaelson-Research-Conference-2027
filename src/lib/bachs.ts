@@ -10,7 +10,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  */
 
 const key = () => process.env.BACHS_API_KEY ?? "";
-export const bachsEnabled = () => key().startsWith("sk_");
+/**
+ * On the live site only a live key counts: a sandbox key there would let test cards buy real
+ * tickets. Sandbox keys work on previews and locally.
+ */
+export const bachsEnabled = () =>
+  process.env.VERCEL_ENV === "production" ? key().startsWith("sk_live_") : key().startsWith("sk_live_") || key().startsWith("sk_sandbox_");
 const api = () => (key().startsWith("sk_sandbox_") ? "https://sandbox-api.bachs.io" : "https://api.bachs.io");
 
 /** Money is a decimal string in Bachs ("21.00"), never minor units. */
