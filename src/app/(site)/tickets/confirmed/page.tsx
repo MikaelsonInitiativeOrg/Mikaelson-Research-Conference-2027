@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { PageIntro } from "@/components/sections";
 import { TicketStub } from "@/components/ticket-stub";
 import { ButtonLink } from "@/components/ui/button";
+import { getCheckout } from "@/lib/bachs";
 import { CONFERENCE, STUDENT_PROOF_DAYS } from "@/lib/content";
 import { origin } from "@/lib/origin";
 import { proofUrl } from "@/lib/student-proof";
@@ -39,12 +40,35 @@ async function verify(reference: string): Promise<Paid | "unpaid" | "unavailable
   }
 }
 
+/** Asks Bachs whether a dollar checkout was paid, and which order it was for. */
+async function verifyBachs(checkoutId: string): Promise<{ reference: string | null; outcome: Paid | "unpaid" | "unavailable" }> {
+  const state = await getCheckout(checkoutId);
+  if (state === "unavailable") return { reference: null, outcome: "unavailable" };
+  if (!state.paid) return { reference: state.reference, outcome: "unpaid" };
+  const meta = state.metadata;
+  return {
+    reference: state.reference,
+    outcome: {
+      amount: state.amount,
+      currency: state.currency,
+      name: typeof meta.name === "string" ? meta.name : undefined,
+      quantity: Number(meta.quantity) || 1,
+      ticket: typeof meta.ticket === "string" ? meta.ticket : undefined,
+      ticketTitle: typeof meta.ticketTitle === "string" ? meta.ticketTitle : undefined,
+    },
+  };
+}
+
 export default async function TicketConfirmedPage({ searchParams }: PageProps<"/tickets/confirmed">) {
-  const { reference } = await searchParams;
+  const params = await searchParams;
+  // Paystack sends the buyer back with ?reference=, Bachs with ?checkout_id=.
+  const checkoutId = typeof params.checkout_id === "string" ? params.checkout_id : null;
+  const bachs = checkoutId ? await verifyBachs(checkoutId) : null;
+  const reference = bachs ? bachs.reference : params.reference;
   const valid = typeof reference === "string" && TICKET_REFERENCE.test(reference);
-  const outcome = valid ? await verify(reference) : "unpaid";
+  const outcome = !valid ? (bachs?.outcome === "unavailable" ? "unavailable" : "unpaid") : bachs ? bachs.outcome : await verify(reference);
   const paid = typeof outcome === "object" ? outcome : null;
-  // Paystack has confirmed it, so record the payment and send the ticket (once, whichever of this page and the webhook gets there first).
+  // Paystack or Bachs has confirmed it, so record the payment and send the ticket (once, whichever of this page and the webhook gets there first).
   const base = await origin();
   if (paid && valid) after(() => confirmTicketPayment(reference, base).catch((error) => console.error("Confirming a paid ticket failed:", error)));
   const studentIdUrl = paid && valid && paid.ticket === "student" ? await proofUrl(reference, base) : null;

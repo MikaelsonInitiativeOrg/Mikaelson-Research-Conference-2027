@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { TicketStub } from "@/components/ticket-stub";
 import { Button, buttonClass } from "@/components/ui/button";
-import { CAPACITIES, EARLY_BIRD, GROUP_DISCOUNT, MAX_TICKETS_PER_ORDER, STUDENT_PROOF_DAYS, TICKETS } from "@/lib/content";
+import { CAPACITIES, EARLY_BIRD, GROUP_DISCOUNT, MAX_TICKETS_PER_ORDER, STUDENT_PROOF_DAYS, TICKETS, type PayCurrency } from "@/lib/content";
 import { earlyBirdOpen, money, priceLabel, quote } from "@/lib/tickets";
 import { Select } from "@/components/ui/select";
 
@@ -16,8 +16,15 @@ const control =
 const labelClass = "block text-[0.95rem] font-semibold text-teal";
 const errorClass = "mt-1.5 text-[0.95rem] text-[#a3261b]";
 
-export function TicketForm() {
+const CURRENCY_CHOICES: { id: PayCurrency; label: string; hint: string }[] = [
+  { id: "NGN", label: "Naira (₦)", hint: "Paying from Nigeria" },
+  { id: "USD", label: "US dollars ($)", hint: "Paying from anywhere else" },
+];
+
+/** usd: whether Bachs is set up, so buyers outside Nigeria can pay in dollars. */
+export function TicketForm({ usd = false }: { usd?: boolean }) {
   const [ticketId, setTicketId] = useState(TICKETS[0].id);
+  const [currency, setCurrency] = useState<PayCurrency>("NGN");
   const [quantity, setQuantity] = useState(1);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
@@ -26,8 +33,8 @@ export function TicketForm() {
 
   const ticket = TICKETS.find((t) => t.id === ticketId) ?? TICKETS[0];
   const priced = ticket.price !== null;
-  const price = quote(ticket, quantity);
-  const totalLabel = price ? money(price.total, ticket.currency) : priceLabel(ticket, quantity);
+  const price = quote(ticket, quantity, currency);
+  const totalLabel = price ? money(price.total, currency) : priceLabel(ticket, quantity, currency);
   const earlyBird = earlyBirdOpen();
 
   const invalid = (name: string) => ({
@@ -56,11 +63,11 @@ export function TicketForm() {
       const response = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, ticket: ticket.id, quantity }),
+        body: JSON.stringify({ ...data, ticket: ticket.id, quantity, currency }),
       });
       const result = await response.json().catch(() => null);
       if (response.ok && typeof result?.checkout === "string") {
-        window.location.assign(result.checkout); // on to Paystack; the button stays busy until the page leaves
+        window.location.assign(result.checkout); // on to Paystack or Bachs; the button stays busy until the page leaves
         return;
       }
       if (response.ok && result?.reserved) {
@@ -100,17 +107,17 @@ export function TicketForm() {
           <dl className="mt-5 grid gap-2 rounded-2xl bg-paper px-5 py-4 text-base">
             <div className="flex justify-between gap-4">
               <dt className="text-ink-muted">{ticket.title} x {quantity}</dt>
-              <dd className="tabular-nums">{money(price.list, ticket.currency)}</dd>
+              <dd className="tabular-nums">{money(price.list, currency)}</dd>
             </div>
             {price.discount && (
               <div className="flex justify-between gap-4 text-teal">
                 <dt>{price.discount.label}</dt>
-                <dd className="tabular-nums">-{money(price.list - price.total, ticket.currency)}</dd>
+                <dd className="tabular-nums">-{money(price.list - price.total, currency)}</dd>
               </div>
             )}
             <div className="flex justify-between gap-4 border-t border-teal/15 pt-2 font-semibold text-teal">
               <dt>To pay</dt>
-              <dd className="tabular-nums">{money(price.total, ticket.currency)}</dd>
+              <dd className="tabular-nums">{money(price.total, currency)}</dd>
             </div>
           </dl>
         )}
@@ -129,7 +136,9 @@ export function TicketForm() {
 
         <p className="mt-5 text-base leading-relaxed text-ink-muted">
           {priced
-            ? "You pay on Paystack, by card, bank transfer or USSD. Your ticket is confirmed the moment the payment clears."
+            ? currency === "USD"
+              ? "You pay on Bachs, by international card, mobile money (Ghana, Kenya, Uganda, Rwanda, Francophone Africa and more) or crypto. Your ticket is confirmed the moment the payment clears."
+              : "You pay on Paystack, by card, bank transfer or USSD. Your ticket is confirmed the moment the payment clears."
             : "The price has not been announced. Reserve a ticket now and nothing is charged; we email you when it is time to pay."}
           {ticket.proof === "student" && ` After paying, you will be asked to upload your student ID within ${STUDENT_PROOF_DAYS} days.`}
         </p>
@@ -142,6 +151,24 @@ export function TicketForm() {
           <p className="-mt-2 rounded-2xl bg-yellow/40 px-4 py-3 text-base text-teal">
             <strong>Early bird:</strong> {EARLY_BIRD.percent}% off every ticket bought by {EARLY_BIRD.untilLabel}.
           </p>
+        )}
+
+        {priced && usd && (
+          <div role="radiogroup" aria-labelledby="currency-label">
+            <p id="currency-label" className={labelClass}>Pay in</p>
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              {CURRENCY_CHOICES.map((c) => (
+                <label
+                  key={c.id}
+                  className="flex cursor-pointer flex-col rounded-2xl border border-teal/25 px-4 py-3 text-teal transition-colors duration-150 hover:border-teal has-[:checked]:border-teal has-[:checked]:bg-teal has-[:checked]:text-parchment has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-lagoon"
+                >
+                  <input type="radio" name="currencyChoice" value={c.id} checked={c.id === currency} onChange={() => setCurrency(c.id)} className="sr-only" />
+                  <span className="text-[0.95rem] font-semibold">{c.label}</span>
+                  <span className="text-sm opacity-75">{c.hint}</span>
+                </label>
+              ))}
+            </div>
+          </div>
         )}
 
         {TICKETS.length > 1 && (
@@ -158,7 +185,7 @@ export function TicketForm() {
                     <span className="block text-[0.95rem] font-semibold">{t.title}</span>
                     <span className="block text-sm opacity-75">{t.body}</span>
                   </span>
-                  <TierPrice ticket={t} />
+                  <TierPrice ticket={t} currency={currency} />
                 </label>
               ))}
             </div>
@@ -215,7 +242,7 @@ export function TicketForm() {
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
           <Button type="submit" variant="highlight" disabled={busy} className="min-h-13 px-8 text-base">
-            {priced ? (busy ? "Opening Paystack" : `Pay ${totalLabel}`) : busy ? "Reserving ticket" : "Reserve ticket"}
+            {priced ? (busy ? `Opening ${currency === "USD" ? "Bachs" : "Paystack"}` : `Pay ${totalLabel}`) : busy ? "Reserving ticket" : "Reserve ticket"}
           </Button>
           <p role="alert" className="min-w-0 flex-1 basis-64 text-base text-[#a3261b]">
             {formError}
@@ -227,18 +254,18 @@ export function TicketForm() {
 }
 
 /** A tier's price for one ticket, with the full price struck through while the early bird runs. */
-function TierPrice({ ticket }: { ticket: (typeof TICKETS)[number] }) {
-  const one = quote(ticket, 1);
-  if (!one) return <span className="shrink-0 text-[0.95rem] font-semibold">{priceLabel(ticket)}</span>;
+function TierPrice({ ticket, currency }: { ticket: (typeof TICKETS)[number]; currency: PayCurrency }) {
+  const one = quote(ticket, 1, currency);
+  if (!one) return <span className="shrink-0 text-[0.95rem] font-semibold">{priceLabel(ticket, 1, currency)}</span>;
   return (
     <span className="shrink-0 text-right">
       {one.discount && (
         <s className="block text-sm opacity-60">
           <span className="sr-only">Full price </span>
-          {money(one.list, ticket.currency)}
+          {money(one.list, currency)}
         </s>
       )}
-      <span className="block text-[0.95rem] font-semibold tabular-nums">{money(one.total, ticket.currency)}</span>
+      <span className="block text-[0.95rem] font-semibold tabular-nums">{money(one.total, currency)}</span>
     </span>
   );
 }

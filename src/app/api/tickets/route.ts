@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { after } from "next/server";
-import { CAPACITIES, CONFERENCE, MAX_TICKETS_PER_ORDER, TICKETS } from "@/lib/content";
+import { createCheckout, bachsEnabled } from "@/lib/bachs";
+import { CAPACITIES, CONFERENCE, MAX_TICKETS_PER_ORDER, PAY_CURRENCIES, TICKETS, type PayCurrency } from "@/lib/content";
 import { sendAll, ticketReservedEmails } from "@/lib/email";
 import { canStore, isEmail, saveTicket } from "@/lib/store";
 import { money, priceLabel, quote } from "@/lib/tickets";
@@ -9,8 +10,9 @@ const text = (value: unknown, max: number) => (typeof value === "string" ? value
 
 /**
  * Takes a ticket order. While the ticket has no price it is saved as a reservation and nothing is
- * charged. Once a price is set in content.ts and PAYSTACK_SECRET_KEY is present, it opens a
- * Paystack transaction and returns the checkout address to send the buyer to. The amount is
+ * charged. Once a price is set in content.ts, a naira order opens a Paystack transaction
+ * (PAYSTACK_SECRET_KEY) and a dollar order opens a Bachs checkout (BACHS_API_KEY); either way the
+ * checkout address to send the buyer to comes back. The amount is
  * always worked out here (lib/tickets quote), with any early-bird or group discount.
  */
 export async function POST(request: Request) {
@@ -25,6 +27,7 @@ export async function POST(request: Request) {
     capacity: text(body.capacity, 40),
     ticket: text(body.ticket, 40),
     quantity: Number.parseInt(String(body.quantity), 10),
+    currency: (PAY_CURRENCIES.includes(body.currency) ? body.currency : "NGN") as PayCurrency,
   };
   const ticket = TICKETS.find((t) => t.id === entry.ticket);
 
@@ -39,7 +42,7 @@ export async function POST(request: Request) {
   }
 
   const reference = `MIRC27-T-${randomBytes(4).toString("hex").toUpperCase()}`;
-  const price = quote(ticket, entry.quantity);
+  const price = quote(ticket, entry.quantity, entry.currency);
   const byEmail = `Email ${CONFERENCE.email} and we will hold your place by hand.`;
 
   const order = {
@@ -52,7 +55,7 @@ export async function POST(request: Request) {
     amount: price ? price.total : null,
     list_amount: price ? price.list : null,
     discount: price?.discount?.kind ?? "",
-    currency: ticket.currency,
+    currency: price ? price.currency : ticket.currency,
   };
 
   if (!canStore()) return Response.json({ message: `Online tickets are not switched on yet. ${byEmail}` }, { status: 503 });
@@ -66,6 +69,40 @@ export async function POST(request: Request) {
     }
     after(() => sendAll(ticketReservedEmails({ ...order, amountLabel: priceLabel(ticket, entry.quantity) })));
     return Response.json({ reference, reserved: true });
+  }
+
+  if (price.currency === "USD") {
+    if (!bachsEnabled()) return Response.json({ message: `Paying in US dollars is not switched on yet. Pay in naira, or ${byEmail[0].toLowerCase()}${byEmail.slice(1)}` }, { status: 503 });
+    try {
+      await saveTicket({ ...order, status: "pending" });
+    } catch (error) {
+      console.error("Saving a ticket order failed:", error);
+      return Response.json({ message: "Payment could not be started, so nothing was charged. Try again in a moment." }, { status: 500 });
+    }
+    const site = new URL(request.url).origin;
+    try {
+      const { checkoutUrl } = await createCheckout({
+        reference,
+        amount: price.total,
+        currency: "USD",
+        email: entry.email,
+        name: entry.name,
+        successUrl: `${site}/tickets/confirmed`, // Bachs adds ?checkout_id=
+        cancelUrl: `${site}/tickets`,
+        metadata: {
+          ticket: ticket.id,
+          ticketTitle: `${ticket.title} ticket`,
+          name: entry.name,
+          capacity: entry.capacity,
+          quantity: String(entry.quantity),
+          discount: price.discount ? `${price.discount.label} (full price ${money(price.list, "USD")})` : "",
+        },
+      });
+      return Response.json({ reference, checkout: checkoutUrl });
+    } catch (error) {
+      console.error(error);
+      return Response.json({ message: `Payment could not be started, so nothing was charged. Try again in a moment. ${byEmail}` }, { status: 502 });
+    }
   }
 
   const key = process.env.PAYSTACK_SECRET_KEY;
@@ -86,7 +123,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         email: entry.email,
         amount: Math.round(price.total * 100), // Paystack takes the smallest unit (kobo, pesewas, cents)
-        currency: ticket.currency,
+        currency: price.currency,
         reference,
         callback_url: `${new URL(request.url).origin}/tickets/confirmed`,
         metadata: {
@@ -99,7 +136,7 @@ export async function POST(request: Request) {
           custom_fields: [
             { display_name: "Ticket", variable_name: "ticket", value: `${ticket.title} x${entry.quantity}` },
             { display_name: "Name on the ticket", variable_name: "name", value: entry.name },
-            ...(price.discount ? [{ display_name: "Discount", variable_name: "discount", value: `${price.discount.label} (full price ${money(price.list, ticket.currency)})` }] : []),
+            ...(price.discount ? [{ display_name: "Discount", variable_name: "discount", value: `${price.discount.label} (full price ${money(price.list, price.currency)})` }] : []),
           ],
         },
       }),

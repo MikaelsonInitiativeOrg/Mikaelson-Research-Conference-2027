@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageIntro } from "@/components/sections";
 import { TicketForm } from "@/components/ticket-form";
+import { bachsEnabled } from "@/lib/bachs";
 import { CONFERENCE, TICKETS } from "@/lib/content";
 
 export const metadata: Metadata = {
@@ -26,7 +27,7 @@ export default function TicketsPage() {
 
       <section className="bg-parchment py-12 md:py-20">
         <div className="mx-auto max-w-6xl px-4">
-          <TicketForm />
+          <TicketForm usd={bachsEnabled()} />
         </div>
       </section>
     </>

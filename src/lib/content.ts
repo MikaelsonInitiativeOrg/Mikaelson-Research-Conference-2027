@@ -184,7 +184,7 @@ export const FAQS = [
   },
   {
     q: "Is there a fee to submit or attend?",
-    a: "Sending an abstract through this site costs nothing. Attending needs a ticket, priced by who you are so that everyone can come: Student ₦10,000, Academic ₦30,000, Professional ₦100,000, Executive ₦250,000 and Patron ₦500,000, each for both days. Tickets bought by 18 January 2027 are 20% off, and orders of 10 or more Student or Academic tickets are 15% off. Accepted presenters buy the ticket for their category.",
+    a: "Sending an abstract through this site costs nothing. Attending needs a ticket, priced by who you are so that everyone can come: Student ₦10,000, Academic ₦30,000, Professional ₦100,000, Executive ₦250,000 and Patron ₦500,000, each for both days. Paying from outside Nigeria? The same tickets are $10, $25, $75, $175 and $350, payable by card, mobile money or crypto. Tickets bought by 18 January 2027 are 20% off, and orders of 10 or more Student or Academic tickets are 15% off. Accepted presenters buy the ticket for their category.",
   },
   {
     q: "What happens after I submit?",
@@ -222,6 +222,7 @@ export type Ticket = {
   perks: string[]; // what it includes
   price: number | null; // for both days, in whole units of the currency; null until it is announced
   currency: string; // ISO code Paystack accepts for the account, e.g. "NGN"
+  usd: number; // the same ticket in US dollars, paid through Bachs by buyers outside Nigeria
   group?: boolean; // counts towards the group discount
   proof?: "student"; // buyers are asked to upload proof of status after paying
 };
@@ -236,6 +237,7 @@ export const TICKETS: Ticket[] = [
     perks: ["Full access to both days, poster sessions and workshops", "E-certificate of attendance"],
     price: 10_000,
     currency: "NGN",
+    usd: 10,
     group: true,
     proof: "student",
   },
@@ -246,6 +248,7 @@ export const TICKETS: Ticket[] = [
     perks: ["Everything in Student", "Conference tote and notebook", "Lunch on both days", "Printed programme"],
     price: 30_000,
     currency: "NGN",
+    usd: 25,
     group: true,
   },
   {
@@ -255,6 +258,7 @@ export const TICKETS: Ticket[] = [
     perks: ["Everything in Academic", "Nigerian cuisine lunch", "A conference attire accessory", "Reserved networking session"],
     price: 100_000,
     currency: "NGN",
+    usd: 75,
   },
   {
     id: "executive",
@@ -263,6 +267,7 @@ export const TICKETS: Ticket[] = [
     perks: ["Everything in Professional", "The full conference attire", "Reserved seating and the VIP lounge", "Welcome package delivered to you"],
     price: 250_000,
     currency: "NGN",
+    usd: 175,
   },
   {
     id: "patron",
@@ -271,6 +276,7 @@ export const TICKETS: Ticket[] = [
     perks: ["Everything in Executive", "A printed invitation and front-row seating", "A private session with the keynote speakers", "Named as a Patron in the programme"],
     price: 500_000,
     currency: "NGN",
+    usd: 350,
   },
 ];
 
@@ -278,6 +284,10 @@ export const TICKETS: Ticket[] = [
 export const RETIRED_TICKETS: Pick<Ticket, "id" | "title">[] = [
   { id: "conference", title: "Conference ticket (reserved before prices were set)" },
 ];
+
+/** Currencies a buyer can pay in: naira through Paystack, US dollars through Bachs. */
+export const PAY_CURRENCIES = ["NGN", "USD"] as const;
+export type PayCurrency = (typeof PAY_CURRENCIES)[number];
 
 export const ALL_TICKET_NAMES = [...TICKETS, ...RETIRED_TICKETS];
 

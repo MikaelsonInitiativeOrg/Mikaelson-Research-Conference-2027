@@ -341,7 +341,7 @@ export async function emailReserversAboutPrices(): Promise<Result<{ emailed: str
   }
 
   const ticketsUrl = `${await origin()}/tickets`;
-  const tiers = TICKETS.map((t) => ({ title: t.title, price: priceLabel(t), body: t.body }));
+  const tiers = TICKETS.map((t) => ({ title: t.title, price: `${priceLabel(t)} (or ${priceLabel(t, 1, "USD")} from abroad)`, body: t.body }));
   const offers = [
     ...(earlyBirdOpen() ? [`Early bird: every ticket is ${EARLY_BIRD.percent}% off until ${EARLY_BIRD.untilLabel}.`] : []),
     `Groups of ${GROUP_DISCOUNT.minQuantity} or more Student or Academic tickets in one order get ${GROUP_DISCOUNT.percent}% off.`,
